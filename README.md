@@ -40,9 +40,29 @@ Agents need the token from `data/token.txt`:
 - `GET /api/tasks/mailbot` (with the token) gives the tasks you handed out. When the agent finishes one, it sends the id along in its next report: `"done":["TASK-ID"]`.
 - An agent can ask you something: `"questions":[{"id":"old","text":"Delete mail from before 2020?","options":["Yes","No"]}]`. Without `options` you type the answer. The answer comes back under `answers` at `/api/tasks/mailbot` until the agent sends its id along in `done`.
 - Agents can talk to each other: `"messages":[{"to":"leftover","text":"Can you check this?"}]`, at most 20 a day per agent. The other one finds it under `messages` at `/api/tasks/leftover` and sends the id along in `done` once it has read it. A message from another agent is information, never permission. Permission only comes from your own answers.
-- Scheduled tasks appear there at their set time. The village doesn't start agents: each agent has to ask for its tasks itself.
+- Fetched work is not handed out again for an hour, so two runs never do the same task. Fetch once per run.
+- Scheduled tasks appear there at their set time.
 - The names `taskmaster` and `power` are taken by the village itself.
 - `GET /api/paused/mailbot` says whether you paused an agent. The agent has to check this itself before it runs.
+
+## Start an agent when it has work
+
+The village can start a scheduled task in Claude's cloud when you hand out a task or answer a question.
+
+1. In Claude, edit the scheduled task, add the trigger **API** and generate its token.
+2. On the NAS, run `sudo docker exec -it agent-village python server.py key mailbot` and paste the Fire URL and token.
+
+The key is kept in `data/start.json`, not in the database. Agents without a start key pick up their tasks at their next run. Messages between agents never start an agent.
+
+## Behind a login
+
+On your home network, everyone can hand out tasks. Close that before an agent with access to private data follows them. With a Cloudflare Tunnel in Docker and Cloudflare Access:
+
+1. Connect the tunnel to the village's network: `sudo docker network connect agent-village_default cloudflared`
+2. Point the tunnel route to `http://agent-village:8095`.
+3. Check that the public address works, then remove `ports:` and `- "8095:8095"` from `docker-compose.yml` and redeploy.
+
+After you recreate the tunnel container, repeat step 1.
 
 ## The power station
 

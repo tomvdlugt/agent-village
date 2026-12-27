@@ -3,9 +3,10 @@
 Browser:  GET /api/state · PUT, PATCH or DELETE /api/doc/<collection>/<id>  (needs the X-Village header)
 Agents:   POST /api/report and /api/battery  (needs "Authorization: Bearer <token>") · GET /api/paused/<agent>
           GET /api/tasks/<agent>  (needs the token too). Send finished task ids along in the report as "done".
-There is no login: keep this on your home network or Tailscale.
+Start keys: python server.py key <agent>  lets the village start that agent when it has work.
+There is no login: keep this on your home network or put a login in front of it.
 """
-import hmac, json, os, re, secrets, sqlite3, threading, time
+import getpass, hmac, json, os, re, secrets, sqlite3, sys, threading, time, urllib.error, urllib.request
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -17,7 +18,10 @@ ID = re.compile(r"[A-Za-z0-9_-]{1,80}\Z")
 FILES = {"/icon.png": "image/png", "/manifest.webmanifest": "application/manifest+json"}
 MAX_BODY, KEEP_LOG = 64_000, 1000
 MAX_TALK = 20  # messages an agent may send other agents per day, so two of them can't keep each other busy
+LEASE = 3600  # seconds that fetched work is kept from other runs of the same agent, so nothing is done twice
+GAP, TRIES = 60, 5  # seconds between two start signals to one agent, and attempts before giving up
 lock = threading.Lock()
+pending, started = {}, {}  # agents to start, and how the last start went. ponytail: in memory; a restart queues everyone again
 DATA.mkdir(parents=True, exist_ok=True)
 db = sqlite3.connect(DATA / "village.db", check_same_thread=False)
 db.execute("CREATE TABLE IF NOT EXISTS docs(col TEXT, id TEXT, body TEXT, PRIMARY KEY(col, id))")
@@ -34,6 +38,75 @@ def get(col, key):
 
 def put(col, key, body):
     db.execute("INSERT OR REPLACE INTO docs VALUES(?,?,?)", (col, key, json.dumps(body)))
+
+
+def starters():
+    """Agents the village can start, with their secret address and key. Kept out of the database, which the page can read."""
+    try:
+        return json.loads((DATA / "start.json").read_text())
+    except FileNotFoundError:
+        return {}
+    except ValueError:
+        print("start.json can't be read; add the start keys again", flush=True)
+        return {}
+
+
+def waiting(key, col, take=False):
+    """Work for an agent that no run has fetched yet."""
+    out = []
+    for i, body in db.execute("SELECT id, body FROM docs WHERE col=? ORDER BY json_extract(body,'$.at')", (col,)).fetchall():
+        d = json.loads(body)
+        mine = {"tasks": d.get("agent") == key and not d.get("done"),
+                "todos": d.get("agent") == key and d.get("answer") and not d.get("read"),
+                "log": d.get("to") == key and not d.get("read")}[col]
+        if mine and time.time() - d.get("taken", 0) > LEASE:
+            out.append({"id": i, **d})
+            if take:
+                put(col, i, {**d, "taken": int(time.time())})
+    return out
+
+
+def wake(key):
+    pending[key] = {"after": 0, "tries": 0}
+
+
+def start_agents():
+    """Tells Claude to start each agent that has new work. The agent then fetches that work itself."""
+    keys = starters()
+    with lock:
+        ready = [k for k, p in pending.items() if p["after"] <= time.time() and time.time() - started.get(k, {}).get("sent", 0) >= GAP
+                 and not (get("controls", k) or {}).get("paused")]
+        ready = [(k, pending.pop(k)) for k in ready]
+        ready = [(k, p) for k, p in ready if k in keys and (waiting(k, "tasks") or waiting(k, "todos"))]
+    for k, p in ready:
+        error, again = None, False
+        try:
+            urllib.request.urlopen(urllib.request.Request(
+                keys[k]["url"], json.dumps({"text": "The village has new work for you."}).encode(),
+                {"Authorization": "Bearer " + keys[k]["token"], "Content-Type": "application/json",
+                 "anthropic-version": "2023-06-01", "anthropic-beta": "experimental-cc-routine-2026-04-01"}), timeout=20).close()
+        except urllib.error.HTTPError as e:
+            error, again = f"Claude answered {e.code}", e.code == 429 or e.code >= 500
+        except Exception as e:  # this thread also hands out scheduled tasks, so it must survive
+            error, again = "Claude can't be reached", True
+            print(f"Start of {k} failed: {type(e).__name__}", flush=True)
+        with lock:
+            started[k] = {"at": now(), "sent": 0 if error else time.time(), "error": error}
+            if again and p["tries"] + 1 < TRIES:
+                pending.setdefault(k, {"after": time.time() + GAP * 2 ** p["tries"], "tries": p["tries"] + 1})
+
+
+def add_key(agent):
+    if not ID.match(agent):
+        sys.exit("Use the agent's id, such as mailbot")
+    url, key = input("Fire URL: ").strip(), getpass.getpass("Token (stays invisible): ").strip()
+    if not url.startswith("https://") or not key:
+        sys.exit("Nothing saved: the URL must start with https:// and the token can't be empty")
+    path = DATA / "start.json"
+    text = json.dumps({**starters(), agent: {"url": url, "token": key}})
+    path.touch(0o600)
+    path.write_text(text)
+    print(f"Saved. The village can now start {agent}.")
 
 
 def token():
@@ -118,6 +191,7 @@ def hand_out(t):
             if not any(x.get("plan") == key and not x.get("done") for x in tasks):
                 put("tasks", f"{key[:60]}-{today}", {"agent": p["agent"], "text": p["text"], "plan": key, "done": False,
                                                      "at": t.isoformat(timespec="seconds")})
+                wake(p["agent"])
             put("plans", key, {**p, "last": today})
         except (ValueError, KeyError, TypeError, AttributeError) as e:
             print(f"Skipped plan {key}: {e!r}", flush=True)
@@ -127,7 +201,8 @@ def clock():
     while True:
         with lock, db:
             hand_out(datetime.now().astimezone())
-        time.sleep(15)
+        start_agents()
+        time.sleep(5)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -159,28 +234,21 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, (HERE / "public" / self.path[1:]).read_bytes(), FILES[self.path])
         if self.path == "/health":
             return self.send(200, {"ok": True})
-        with lock:
+        with lock, db:
             if self.path == "/api/state":
                 out = {c: [] for c in COLLECTIONS}
                 for col, key, body in db.execute("SELECT col, id, body FROM docs"):
                     out[col].append({"id": key, "data": json.loads(body)})
+                out["starts"] = [{"id": k, "data": {f: v for f, v in started.get(k, {}).items() if f != "sent"}} for k in starters()]
                 return self.send(200, out)
             if self.path.startswith("/api/tasks/"):
                 if not self.is_agent():
                     return self.send(401, {"error": "wrong or missing token"})
-                rows = db.execute("SELECT id, body FROM docs WHERE col='tasks' ORDER BY json_extract(body,'$.at')")
-                tasks = [{"id": key, **json.loads(body)} for key, body in rows]
-                rows = db.execute("SELECT id, body FROM docs WHERE col='todos'")
-                asked = [{"id": key, **json.loads(body)} for key, body in rows]
-                rows = db.execute("SELECT id, body FROM docs WHERE col='log' ORDER BY json_extract(body,'$.at')")
-                mail = [{"id": key, **json.loads(body)} for key, body in rows]
+                key = self.path[11:]
                 return self.send(200, {
-                    "messages": [{"id": m["id"], "from": m["agent"], "text": m["text"]} for m in mail
-                                 if m.get("to") == self.path[11:] and not m.get("read")],
-                    "tasks": [{"id": t["id"], "text": t.get("text")} for t in tasks
-                              if t.get("agent") == self.path[11:] and not t.get("done")],
-                    "answers": [{"id": t["id"], "question": t.get("text"), "answer": t["answer"]} for t in asked
-                                if t.get("agent") == self.path[11:] and t.get("answer") and not t.get("read")]})
+                    "messages": [{"id": m["id"], "from": m["agent"], "text": m["text"]} for m in waiting(key, "log", True)],
+                    "tasks": [{"id": t["id"], "text": t.get("text")} for t in waiting(key, "tasks", True)],
+                    "answers": [{"id": t["id"], "question": t.get("text"), "answer": t["answer"]} for t in waiting(key, "todos", True)]})
             if self.path.startswith("/api/paused/"):
                 return self.send(200, {"paused": bool((get("controls", self.path[12:]) or {}).get("paused"))})
         self.send(404, {"error": "not found"})
@@ -215,6 +283,10 @@ class Handler(BaseHTTPRequestHandler):
                 if old is None:
                     raise ValueError("no such record")
                 put(col, key, {**old, **self.body()})
+            new = get(col, key) or {}
+            if isinstance(new.get("agent"), str) and not new.get("read") and (
+                    col == "tasks" and not new.get("done") or col == "todos" and new.get("answer")):
+                wake(new["agent"])
         self.change(run)
 
     do_PUT = do_PATCH = do_DELETE = edit
@@ -233,8 +305,12 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["key"]:
+        sys.exit(add_key((sys.argv + [""])[2]))
     TOKEN = token()
     seed()
+    for k in starters():
+        wake(k)
     threading.Thread(target=clock, daemon=True).start()
     print("Agent village is open on port 8095", flush=True)
     ThreadingHTTPServer(("0.0.0.0", 8095), Handler).serve_forever()

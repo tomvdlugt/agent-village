@@ -3,6 +3,7 @@
 
 Runs on the computer where you use Claude Code. It asks "claude -p /usage", which uses no tokens.
 VILLAGE_URL is the address of the village; the token is in ~/.config/agent-village/token.
+Behind Cloudflare Access, put the Client ID and Client Secret on two lines in ~/.config/agent-village/cloudflare.
 """
 import json, os, re, shutil, subprocess, sys, tempfile, urllib.request
 from pathlib import Path
@@ -30,7 +31,10 @@ if __name__ == "__main__":
     out = subprocess.run([claude(), "-p", "/usage", "--output-format", "json", "--no-session-persistence"], stdin=subprocess.DEVNULL,
                          capture_output=True, text=True, timeout=60, cwd=tempfile.gettempdir()).stdout
     battery = read(json.loads(out)["result"])
-    req = urllib.request.Request(URL + "/api/battery", json.dumps(battery).encode(),
-                                 {"Authorization": "Bearer " + TOKEN.read_text().strip(), "Content-Type": "application/json"})
+    head = {"Authorization": "Bearer " + TOKEN.read_text().strip(), "Content-Type": "application/json", "User-Agent": "agent-village"}
+    access = TOKEN.with_name("cloudflare")
+    if access.exists():
+        head["CF-Access-Client-Id"], head["CF-Access-Client-Secret"] = access.read_text().split()
+    req = urllib.request.Request(URL + "/api/battery", json.dumps(battery).encode(), head)
     urllib.request.urlopen(req, timeout=10).close()
     print(battery)
