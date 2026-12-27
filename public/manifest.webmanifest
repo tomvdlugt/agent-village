@@ -1,0 +1,15 @@
+{
+ "name": "Agent village",
+ "short_name": "Village",
+ "start_url": "/",
+ "display": "standalone",
+ "background_color": "#8fd3e0",
+ "theme_color": "#8fd3e0",
+ "icons": [
+  {
+   "src": "/icon.png",
+   "sizes": "504x504",
+   "type": "image/png"
+  }
+ ]
+}

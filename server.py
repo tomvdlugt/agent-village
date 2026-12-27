@@ -1,19 +1,22 @@
 """Agent village: serves the page and keeps its records in one SQLite file. Python standard library only.
 
 Browser:  GET /api/state · PUT, PATCH or DELETE /api/doc/<collection>/<id>  (needs the X-Village header)
-Agents:   POST /api/report  (needs "Authorization: Bearer <token>") · GET /api/paused/<agent>
+Agents:   POST /api/report and /api/battery  (needs "Authorization: Bearer <token>") · GET /api/paused/<agent>
+          GET /api/tasks/<agent>  (needs the token too). Send finished task ids along in the report as "done".
 There is no login: keep this on your home network or Tailscale.
 """
-import hmac, json, os, re, secrets, sqlite3, threading
+import hmac, json, os, re, secrets, sqlite3, threading, time
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 HERE = Path(__file__).parent
 DATA = Path(os.environ.get("VILLAGE_DATA", "/data"))
-COLLECTIONS = {"agents", "todos", "controls", "log"}
+COLLECTIONS = {"agents", "todos", "tasks", "plans", "battery", "controls", "log"}
 ID = re.compile(r"[A-Za-z0-9_-]{1,80}\Z")
+FILES = {"/icon.png": "image/png", "/manifest.webmanifest": "application/manifest+json"}
 MAX_BODY, KEEP_LOG = 64_000, 1000
+MAX_TALK = 20  # messages an agent may send other agents per day, so two of them can't keep each other busy
 lock = threading.Lock()
 DATA.mkdir(parents=True, exist_ok=True)
 db = sqlite3.connect(DATA / "village.db", check_same_thread=False)
@@ -52,6 +55,8 @@ def report(r):
     key = r.get("agent")
     if not isinstance(key, str) or not ID.match(key):
         raise ValueError("agent must be a short id such as mailbot")
+    if key in ("taskmaster", "power"):
+        raise ValueError(f"{key} is part of the village itself; use another id")
     at = now()
     agent = get("agents", key) or {"name": key, "role": "", "order": datetime.now().timestamp() * 1000, "custom": True}
     agent.update(state="active", connected=True, lastRun=at)
@@ -65,12 +70,64 @@ def report(r):
     put("agents", key, agent)
     if r.get("text"):
         put("log", f"{key[:40]}-{secrets.token_hex(6)}", {"agent": key, "at": at, "text": str(r["text"])[:1000]})
-    for t in (r.get("todos") or [])[:20]:
+    said = [json.loads(b) for (b,) in db.execute("SELECT body FROM docs WHERE col='log'")]
+    talk = (r.get("messages") or [])[:5]
+    if talk and len(talk) + sum(l["agent"] == key and "to" in l and l["at"][:10] == at[:10] for l in said) > MAX_TALK:
+        raise ValueError(f"no more than {MAX_TALK} messages to other agents a day")
+    for msg in talk:
+        if msg["to"] == key or not get("agents", str(msg["to"])):
+            raise ValueError(f"can't send a message to {msg['to']}")
+        put("log", f"{key[:40]}-{secrets.token_hex(6)}", {"agent": key, "to": msg["to"], "at": at, "text": str(msg["text"])[:1000]})
+    asked = [{**q, "question": True} for q in (r.get("questions") or [])[:5]]
+    for t in (r.get("todos") or [])[:20] + asked:
         tid = f"{key[:30]}-" + re.sub(r"[^A-Za-z0-9_-]+", "-", str(t["id"]))[:45]
         if not get("todos", tid):  # one you already ticked off stays done
-            put("todos", tid, {"agent": key, "text": str(t["text"])[:300], "done": False, "at": at})
+            put("todos", tid, {"agent": key, "text": str(t["text"])[:300], "done": False, "at": at, **(
+                {"question": True, "options": [str(o)[:40] for o in (t.get("options") or [])[:4]]} if t.get("question") else {})})
+    for tid in (r.get("done") or [])[:20]:
+        task = get("tasks", str(tid))
+        if task and task.get("agent") == key:
+            put("tasks", str(tid), {**task, "done": True, "doneAt": at})
+        answer = get("todos", str(tid))
+        if answer and answer.get("agent") == key and answer.get("answer"):
+            put("todos", str(tid), {**answer, "read": True})
+        letter = get("log", str(tid))
+        if letter and letter.get("to") == key:
+            put("log", str(tid), {**letter, "read": True})
     db.execute("DELETE FROM docs WHERE col='log' AND id NOT IN (SELECT id FROM docs WHERE col='log' "
                "ORDER BY json_extract(body,'$.at') DESC LIMIT ?)", (KEEP_LOG,))
+
+
+def battery(r):
+    """How much of the token limit is left. Not a report, so nobody walks to the taskmaster for it."""
+    level = lambda v: v and {"left": max(0, min(100, int(v["left"]))), "resets": str(v.get("resets", ""))[:40]}
+    put("battery", "claude", {"week": level(r["week"]), "session": level(r.get("session")), "at": now()})
+
+
+def hand_out(t):
+    """Turns each plan that is due at time t into a task, once a day. Skips it while the last one is still open."""
+    rows = db.execute("SELECT id, body FROM docs WHERE col='plans'").fetchall()
+    tasks = [json.loads(b) for (b,) in db.execute("SELECT body FROM docs WHERE col='tasks'")]
+    for key, body in rows:
+        try:
+            p, today = json.loads(body), t.date().isoformat()
+            h, m = map(int, p["time"].split(":"))
+            due = t.replace(hour=h, minute=m, second=0, microsecond=0)
+            if p.get("last") == today or str(t.weekday()) not in p["days"] or not datetime.fromisoformat(p["at"]) < due <= t:
+                continue
+            if not any(x.get("plan") == key and not x.get("done") for x in tasks):
+                put("tasks", f"{key[:60]}-{today}", {"agent": p["agent"], "text": p["text"], "plan": key, "done": False,
+                                                     "at": t.isoformat(timespec="seconds")})
+            put("plans", key, {**p, "last": today})
+        except (ValueError, KeyError, TypeError, AttributeError) as e:
+            print(f"Skipped plan {key}: {e!r}", flush=True)
+
+
+def clock():
+    while True:
+        with lock, db:
+            hand_out(datetime.now().astimezone())
+        time.sleep(15)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -98,6 +155,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path in ("/", "/index.html"):
             return self.send(200, (HERE / "public/index.html").read_bytes(), "text/html; charset=utf-8")
+        if self.path in FILES:
+            return self.send(200, (HERE / "public" / self.path[1:]).read_bytes(), FILES[self.path])
         if self.path == "/health":
             return self.send(200, {"ok": True})
         with lock:
@@ -106,16 +165,36 @@ class Handler(BaseHTTPRequestHandler):
                 for col, key, body in db.execute("SELECT col, id, body FROM docs"):
                     out[col].append({"id": key, "data": json.loads(body)})
                 return self.send(200, out)
+            if self.path.startswith("/api/tasks/"):
+                if not self.is_agent():
+                    return self.send(401, {"error": "wrong or missing token"})
+                rows = db.execute("SELECT id, body FROM docs WHERE col='tasks' ORDER BY json_extract(body,'$.at')")
+                tasks = [{"id": key, **json.loads(body)} for key, body in rows]
+                rows = db.execute("SELECT id, body FROM docs WHERE col='todos'")
+                asked = [{"id": key, **json.loads(body)} for key, body in rows]
+                rows = db.execute("SELECT id, body FROM docs WHERE col='log' ORDER BY json_extract(body,'$.at')")
+                mail = [{"id": key, **json.loads(body)} for key, body in rows]
+                return self.send(200, {
+                    "messages": [{"id": m["id"], "from": m["agent"], "text": m["text"]} for m in mail
+                                 if m.get("to") == self.path[11:] and not m.get("read")],
+                    "tasks": [{"id": t["id"], "text": t.get("text")} for t in tasks
+                              if t.get("agent") == self.path[11:] and not t.get("done")],
+                    "answers": [{"id": t["id"], "question": t.get("text"), "answer": t["answer"]} for t in asked
+                                if t.get("agent") == self.path[11:] and t.get("answer") and not t.get("read")]})
             if self.path.startswith("/api/paused/"):
                 return self.send(200, {"paused": bool((get("controls", self.path[12:]) or {}).get("paused"))})
         self.send(404, {"error": "not found"})
 
+    def is_agent(self):
+        return hmac.compare_digest((self.headers.get("Authorization") or "").encode(), f"Bearer {TOKEN}".encode())
+
     def do_POST(self):
-        if self.path != "/api/report":
+        action = {"/api/report": report, "/api/battery": battery}.get(self.path)
+        if not action:
             return self.send(404, {"error": "not found"})
-        if not hmac.compare_digest((self.headers.get("Authorization") or "").encode(), f"Bearer {TOKEN}".encode()):
+        if not self.is_agent():
             return self.send(401, {"error": "wrong or missing token"})
-        self.change(lambda: report(self.body()))
+        self.change(lambda: action(self.body()))
 
     def edit(self):
         parts = self.path.split("/")
@@ -156,5 +235,6 @@ class Handler(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     TOKEN = token()
     seed()
+    threading.Thread(target=clock, daemon=True).start()
     print("Agent village is open on port 8095", flush=True)
     ThreadingHTTPServer(("0.0.0.0", 8095), Handler).serve_forever()

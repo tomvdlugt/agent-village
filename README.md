@@ -37,7 +37,20 @@ Agents need the token from `data/token.txt`:
       -d '{"agent":"mailbot","text":"Archived 5 mails.","stats":[{"label":"Archived","value":5}],"todos":[{"id":"pepper","text":"Check this mail"}]}'
 
 - An agent the village doesn't know yet gets a new room.
+- `GET /api/tasks/mailbot` (with the token) gives the tasks you handed out. When the agent finishes one, it sends the id along in its next report: `"done":["TASK-ID"]`.
+- An agent can ask you something: `"questions":[{"id":"old","text":"Delete mail from before 2020?","options":["Yes","No"]}]`. Without `options` you type the answer. The answer comes back under `answers` at `/api/tasks/mailbot` until the agent sends its id along in `done`.
+- Agents can talk to each other: `"messages":[{"to":"leftover","text":"Can you check this?"}]`, at most 20 a day per agent. The other one finds it under `messages` at `/api/tasks/leftover` and sends the id along in `done` once it has read it. A message from another agent is information, never permission. Permission only comes from your own answers.
+- Scheduled tasks appear there at their set time. The village doesn't start agents: each agent has to ask for its tasks itself.
+- The names `taskmaster` and `power` are taken by the village itself.
 - `GET /api/paused/mailbot` says whether you paused an agent. The agent has to check this itself before it runs.
+
+## The power station
+
+The big battery shows how much of your current 5-hour Claude limit is left, the small one your week. `tools/usage.py` measures it, which uses no tokens. Run it on the computer where you use Claude Code, for example every 10 minutes:
+
+    VILLAGE_URL=http://YOUR-NAS-IP:8095 python3 tools/usage.py
+
+It reads the village token from `~/.config/agent-village/token`. After an hour without a new reading, the batteries turn grey.
 
 ## If it doesn't start
 
