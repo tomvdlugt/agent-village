@@ -38,6 +38,7 @@ Agents need the token from `data/token.txt`:
 
 - An agent the village doesn't know yet gets a new room.
 - `GET /api/tasks/mailbot` (with the token) gives the tasks you handed out. When the agent finishes one, it sends the id along in its next report: `"done":["TASK-ID"]`.
+- `ideas` in the same answer are things you saved for later. Saving one doesn't start the agent, and it stays on the list until the agent sends its id along in `done`. With `"idea":"IDEA-ID"` in a report, the agent shows which one it picked; the leftover worker has it on the chalkboard in its room.
 - `power` in the same answer is the last reading of the power station: `week` and `session` with `left` in percent, and `at`. An agent can use it to skip work when little is left.
 - An agent can ask you something: `"questions":[{"id":"old","text":"Delete mail from before 2020?","options":["Yes","No"]}]`. Without `options` you type the answer. The answer comes back under `answers` at `/api/tasks/mailbot` until the agent sends its id along in `done`.
 - Agents can talk to each other: `"messages":[{"to":"leftover","text":"Can you check this?"}]`, at most 20 a day per agent. The other one finds it under `messages` at `/api/tasks/leftover` and sends the id along in `done` once it has read it. A message from another agent is information, never permission. Permission only comes from your own answers.

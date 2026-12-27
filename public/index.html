@@ -72,9 +72,9 @@ form label{display:block;margin-top:10px;font-weight:700}input{width:100%;min-he
 <details class="box" id="tasker"><summary>Hand out a task</summary>
 <form id="give"><label for="t-who">Who gets it?</label><select id="t-who" required></select>
 <label for="t-text">Your task is…</label><input id="t-text" maxlength="300" required autocomplete="off">
-<div id="t-plan"><label>When?<select id="t-day"><option value="">Now, once</option><option value="0123456">Every day</option><option value="01234">Monday to Friday</option><option value="0">Every Monday</option><option value="1">Every Tuesday</option><option value="2">Every Wednesday</option><option value="3">Every Thursday</option><option value="4">Every Friday</option><option value="5">Every Saturday</option><option value="6">Every Sunday</option></select></label>
+<div id="t-plan"><label>When?<select id="t-day"><option value="">Now, once</option><option value="idea">Save as idea for later</option><option value="0123456">Every day</option><option value="01234">Monday to Friday</option><option value="0">Every Monday</option><option value="1">Every Tuesday</option><option value="2">Every Wednesday</option><option value="3">Every Thursday</option><option value="4">Every Friday</option><option value="5">Every Saturday</option><option value="6">Every Sunday</option></select></label>
 <label id="t-at" hidden>At<input id="t-time" type="time" value="07:00" required></label></div>
-<button>Seal and send</button><p class="mut">The agent sees the task the next time it runs, if it has been set up to ask for tasks.</p></form></details>
+<button>Seal and send</button><p class="mut">An agent the village can start begins within a minute. Others see it at their next run. An idea waits until you ask the agent to work on its ideas.</p></form></details>
 <details class="box" id="adder"><summary>Add a resident</summary>
 <form id="add"><label for="f-name">Name</label><input id="f-name" maxlength="22" required autocomplete="off">
 <label for="f-role">What does it do?</label><input id="f-role" maxlength="90" required autocomplete="off">
@@ -152,12 +152,21 @@ function admin(r,sx,sy,L,f,bob,s1,s2,sleep){const b=-bob,q=(x,y,w,h,c)=>r(x,y+b,
 /* ---------- rooms: local tiles 0..4 ---------- */
 const wall={power:'#6f8796',taskmaster:'#a83a44',mailbot:'#f2c14e',leftover:'#7fb7a3',ponytail:'#9c8fc4'},floor={power:['#4c5563','#454e5b'],taskmaster:['#6b4a3a','#614233'],mailbot:['#c98b52','#bd7f47'],leftover:['#9aa3ad','#8d97a2'],ponytail:['#5a5f7d','#535874']};
 /* the power station: how much of the Claude limit is left, now and this week */
-const digits={0:[7,5,5,5,7],1:[2,6,2,2,7],2:[7,1,7,4,7],3:[7,1,3,1,7],4:[5,5,7,1,1],5:[7,4,7,1,7],6:[7,4,7,5,7],7:[7,1,1,2,2],8:[7,5,7,5,7],9:[7,5,7,1,7],'%':[5,1,2,4,5],'?':[7,1,3,0,2],N:[6,5,5,5,5],O:[7,5,5,5,7],W:[5,5,7,7,5],E:[7,4,6,4,7],K:[5,5,6,5,5],' ':[0,0,0,0,0]},POWER='power';let battery=null;
+const digits={0:[7,5,5,5,7],1:[2,6,2,2,7],2:[7,1,7,4,7],3:[7,1,3,1,7],4:[5,5,7,1,1],5:[7,4,7,1,7],6:[7,4,7,5,7],7:[7,1,1,2,2],8:[7,5,7,5,7],9:[7,5,7,1,7],'%':[5,1,2,4,5],'?':[7,1,3,0,2],N:[6,5,5,5,5],O:[7,5,5,5,7],W:[5,5,7,7,5],E:[7,4,6,4,7],K:[5,5,6,5,5],' ':[0,0,0,0,0],A:[2,5,7,5,5],B:[6,5,6,5,6],C:[3,4,4,4,3],D:[6,5,5,5,6],F:[7,4,6,4,4],G:[3,4,5,5,3],H:[5,5,7,5,5],I:[7,2,2,2,7],J:[1,1,1,5,2],L:[4,4,4,4,7],M:[5,7,7,5,5],P:[6,5,6,4,4],Q:[2,5,5,6,3],R:[6,5,6,5,5],S:[3,4,2,1,6],T:[7,2,2,2,2],U:[5,5,5,5,7],V:[5,5,5,5,2],X:[5,5,2,5,5],Y:[5,5,2,2,2],Z:[7,1,2,4,7],'.':[0,0,0,0,2],'-':[0,0,7,0,0],'+':[0,2,7,2,0]},POWER='power';let battery=null;
 const charge=k=>battery&&Date.now()-new Date(battery.at)<36e5?battery[k]?.left??null:null;
 function cell(s,t,W,H,n,name){s=Math.round(s);t=Math.round(t);const l=LIT,h=W>>1,c=n===null?'#8a8f9c':n>50?'#4fd66a':n>20?'#ffcf3f':'#ff5a4a',w=name&&name+' '+(n===null?'?':n+'%'),B=(H-10)/10;
  rect(s-5,t-H-4,11,5,O);rect(s-4,t-H-3,9,4,'#c9ced8');rect(s-h,t-H,W,H,O);rect(s-h+1,t-H+1,W-2,H-2,'#dfe6ee');rect(s-h+3,t-H+3,W-6,H-6,'#23262f');LIT=true;
  for(let i=0;i<10;i++)rect(s-h+5,t-5-Math.round((i+1)*B)+1,W-10,Math.max(2,Math.floor(B)-1),n!==null&&i<Math.ceil(n/10)?c:'#3d4350');
  if(w){const V=w.length*4+3,a=s-(V>>1),b=t-H-15;rect(a-1,b-1,V+2,11,O);rect(a,b,V,9,'#fffdf6');[...w].forEach((ch,k)=>digits[ch].forEach((r,v)=>{for(let u=0;u<3;u++)if(r>>(2-u)&1)rect(a+2+k*4+u,b+2+v,1,1,O)}))}LIT=l}
+/* the leftover worker's chalkboard: the idea it picked last, or else the oldest one */
+const ideas=id=>tasks.filter(t=>t.idea&&!t.done&&t.agent===id).sort((a,b)=>(b.picked||'')<(a.picked||'')?-1:(b.picked||'')>(a.picked||'')?1:a.at<b.at?-1:1);
+function wrap(text,w,n){const out=[''];for(let v of text.normalize('NFD').toUpperCase().replace(/[^A-Z0-9%?.+ -]+/g,m=>/\s/.test(m)?' ':'').split(/\s+/).filter(Boolean)){v=v.slice(0,w);const l=out[out.length-1];if(!l)out[out.length-1]=v;else if(l.length+1+v.length<=w)out[out.length-1]+=' '+v;else out.push(v)}
+ if(out.length>n){out.length=n;out[n-1]=out[n-1].slice(0,w-2)+'..'}return out}
+function board(s,t,id){s=Math.round(s);t=Math.round(t);const I=ideas(id),W=68,H=44,a=s-W/2,b=t-H-6;
+ rect(a+8,t-8,4,9,O);rect(a+W-12,t-8,4,9,O);rect(a,b,W,H,O);rect(a+1,b+1,W-2,H-2,'#a8683a');rect(a+3,b+3,W-6,H-6,'#2c5a47');rect(a+3,b+H-4,W-6,2,'#c98b52');rect(a+10,b+H-5,5,1,'#fffdf6');rect(a+18,b+H-5,4,1,'#ffe48a');
+ const w=(l,x,y,c)=>[...l].forEach((ch,k)=>digits[ch].forEach((r,v)=>{for(let u=0;u<3;u++)if(r>>(2-u)&1)rect(x+k*4+u,y+v,1,1,c)}));
+ w(I[0]?.picked?'NOW':I.length?'NEXT':'IDEAS',a+6,b+6,'#ffe48a');if(I.length>1){const m='+'+Math.min(99,I.length-1);w(m,a+W-6-m.length*4,b+6,'#ffe48a')}
+ wrap(I[0]?.text||'No ideas yet',14,4).forEach((l,i)=>w(l,a+6,b+14+i*6,'#f4f7ee'))}
 const furn={
 /* one sheet on the board per report, up to 10 */
 taskmaster:(x,y,q)=>{q(x+.6,y+.4,()=>{box(x+.5,y+.1,3,.15,28,'#8a5530');for(let i=0;i<Math.min(10,pinned());i++){const [a,b]=slot(x,y,i);rect(a,b,6,6,O);rect(a+1,b+1,4,4,['#fffdf6','#ffe9b8','#bfe6ef'][i%3])}});
@@ -175,7 +184,7 @@ power:(x,y,q)=>{flat(x+.8,y+1.5,.15,1.6,'#ffcf3f');flat(x+3,y+1.5,.15,.9,'#ffcf3
   poly([P(x+3.9,y+1.2,22),P(x+3.9,y+.5,22),P(x+3.9,y+.5),P(x+3.9,y+1.2)],O);poly([P(x+3.9,y+1.12,20),P(x+3.9,y+.58,20),P(x+3.9,y+.58),P(x+3.9,y+1.12)],'#ffcf3f')});
  q(x+1.2,y+3,()=>{const [s,t]=P(x+.9,y+3.2);cell(s,t,32,42,charge('session'),'NOW')});q(x+3,y+2.4,()=>{const [s,t]=P(x+3.1,y+2.5);cell(s,t,22,32,charge('week'),'WEEK')})},
 leftover:(x,y,q)=>{q(x+.6,y+.4,()=>{box(x+2.6,y+.2,1,.7,26,'#4b5563');for(let i=0;i<3;i++){const [a,b]=P(x+2.7,y+.9,22-i*7);rect(a,b,10,5,O);rect(a+1,b+1,8,3,'#6b7686');rect(a+4,b+2,2,1,'#ffcf3f')}});
- q(x+1.2,y+1,()=>{box(x+.4,y+.6,1.8,.8,11,'#c98b52');box(x+.6,y+.8,.5,.4,4,'#c2371f',11);flat(x+1.5,y+.8,.5,.3,'#dfe6ee',12)})},
+ q(x+1.3,y+1,()=>{const [s,t]=P(x+.95,y+1.15);board(s,t,'leftover')});q(x+.4,y+3.2,()=>{box(x+.2,y+2.9,.8,.7,6,'#c98b52');box(x+.35,y+3,.4,.35,4,'#c2371f',6)})},
 ponytail:(x,y,q)=>{q(x+.6,y+.4,()=>{for(let i=0;i<2;i++){box(x+2.3+i*.8,y+.1,.7,.6,30,'#3a3f55');for(let k=0;k<6;k++){const [a,b]=P(x+2.4+i*.8,y+.7,26-k*4);rect(a,b+1,7,2,O);rect(a+1,b+1,1,1,k%2?'#7ee081':'#ffcf3f');rect(a+3,b+1,1,1,(tick+k+i*3)%5?'#7ee081':'#ff6b4a')}}});
  q(x+1.2,y+1,()=>{box(x+.2,y+.7,2,.8,11,'#5b3a29');for(let i=0;i<2;i++){box(x+.35+i*.85,y+.8,.7,.12,11,'#2b2f45',11);const [a,b]=P(x+.4+i*.85,y+.92,20);rect(a,b+2,8,6,i?'#8fd3e0':'#123b2a');if(!i){rect(a+1,b+3,4,1,'#7ee081');rect(a+1,b+5,6,1,'#7ee081')}}});
  q(x+.5,y+3.2,()=>{for(const [u,v,c] of [[.3,2.9,'#2b2f3a'],[.6,3.1,'#2b2f3a'],[.3,3.3,'#2b2f3a']]){box(x+u,y+v,.2,.2,8,c);box(x+u,y+v,.2,.2,2,'#8cff3f',3)}})},
@@ -241,9 +250,10 @@ function draw(dt){g=g0;g.clearRect(0,0,cv.width,cv.height);LIT=!night;
 const st=$('map'),tags={};
 const when=t=>{const d=new Date(t);if(!t||isNaN(d))return'';const o=d.toDateString()===new Date().toDateString()?'today':d.toLocaleDateString('en-GB',{day:'numeric',month:'short'});return o+' at '+d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})};
 const late=a=>live(a)&&a.connected&&!paused(a)&&a.everyHours&&Date.now()-new Date(a.lastRun)>(a.everyHours+2)*36e5;
-const short=a=>a.id===DESK?(mv[AIDE]?.trip?'Handing out a task':'On the throne'):a.id===POWER?(charge('session')===null?'No reading':charge('session')+'% left now'):mv[a.id]?.trip?(mv[a.id].guest?'Visiting':'Reporting'):!live(a)?'Not moved in':paused(a)?'Paused':late(a)?'Late':a.working?'Working':jobs(a.id).some(t=>Date.now()/1e3-t.taken<3600)?'Working':!a.connected&&!starts[a.id]?'Not connected':jobs(a.id).length?'Has a task':'Resting';
+const short=a=>a.id===DESK?(mv[AIDE]?.trip?'Handing out a task':'On the throne'):a.id===POWER?(charge('session')===null?'No reading':charge('session')+'% left now'):mv[a.id]?.trip?(mv[a.id].guest?'Visiting':'Reporting'):!live(a)?'Not moved in':paused(a)?'Paused':late(a)?'Late':a.working?'Working':jobs(a.id).some(t=>Date.now()/1e3-t.taken<3600)?'Working':!a.connected&&!starts[a.id]?'Not connected':due(a.id).length?'Has a task':'Resting';
 const staff=a=>a.id===DESK||a.id===POWER;
 const jobs=id=>tasks.filter(t=>!t.done&&(id===DESK?agents.some(a=>a.id===t.agent):t.agent===id));
+const due=id=>jobs(id).filter(t=>!t.idea);
 const open=id=>todos.filter(t=>!t.done&&(id===DESK?agents.some(a=>a.id===t.agent):t.agent===id));
 function labels(){for(const k in tags)if(!agents.some(a=>a.id===k)){tags[k].remove();delete tags[k]}
  agents.forEach((a,i)=>{let b=tags[a.id];if(!b){b=tags[a.id]=document.createElement('button');b.className='tag';b.type='button';b.onclick=()=>pick(a.id);st.append(b)}
@@ -263,13 +273,13 @@ cv.onclick=e=>{if(dragged)return;const r=cv.getBoundingClientRect(),u=(e.clientX
 /* ---------- card ---------- */
 const li=(...k)=>{const e=document.createElement('li');e.append(...k);return e},fail=e=>{$('err').textContent="That didn't save. Check your connection and try again.";console.error(e)};
 const off=(text,label,path)=>{const s=document.createElement('span'),b=document.createElement('button');s.textContent=text;b.textContent=label;b.className='quiet';b.onclick=async()=>{b.disabled=true;$('err').textContent='';try{await db.doc(path).delete()}catch(e){b.disabled=false;fail(e)}};return li(s,b)};
-$('t-day').onchange=()=>{$('t-at').hidden=!$('t-day').value};
+$('t-day').onchange=()=>{$('t-at').hidden=!$('t-day').value||$('t-day').value==='idea'};
 const nameOf=id=>agents.find(a=>a.id===id)?.name||id;
 const desk=()=>reports().length?`Last report: ${nameOf(reports()[0].agent)}, ${when(reports()[0].at)}.`:'No reports yet. Agents bring their results here when they finish something.';
 function people(){const w=$('t-who'),A=agents.filter(a=>!staff(a)),k=A.map(a=>a.id+a.name).join();if(w.dataset.k===k)return;const v=w.value;w.dataset.k=k;w.replaceChildren(...A.map(a=>new Option(a.name||a.id,a.id)));if(A.some(a=>a.id===v))w.value=v}
 $('give').onsubmit=async e=>{e.preventDefault();$('err').textContent='';const b=e.target.querySelector('button'),text=$('t-text').value.trim();if(!db||!text)return;b.disabled=true;
  try{const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6),t={agent:$('t-who').value,text,at:new Date().toISOString()},days=$('t-day').value;
-  await(days?db.doc('plans/'+id).set({...t,days,time:$('t-time').value}):db.doc('tasks/'+id).set({...t,done:false}));$('t-text').value=''}catch(x){fail(x)}b.disabled=false};
+  await(days==='idea'?db.doc('tasks/'+id).set({...t,idea:true,done:false}):days?db.doc('plans/'+id).set({...t,days,time:$('t-time').value}):db.doc('tasks/'+id).set({...t,done:false}));$('t-text').value=''}catch(x){fail(x)}b.disabled=false};
 function pick(id){sel=id;show();if(id!==DESK&&id!==POWER)$('t-who').value=id}
 const drafts={};
 function need(t,who){const s=document.createElement('span'),save=async(b,body)=>{b.disabled=true;$('err').textContent='';try{await db.doc('todos/'+t.id).update({done:true,doneAt:new Date().toISOString(),...body})}catch(e){b.disabled=false;fail(e)}},but=(x,f)=>{const b=document.createElement('button');b.type='button';b.textContent=x;b.onclick=()=>f(b);return b};
@@ -290,14 +300,14 @@ function show(){const typing=document.activeElement?.id?.startsWith('q-')&&docum
   else{for(const [n,v] of [['Now (5-hour limit)',B.session],['This week',B.week]])if(v){const m=document.createElement('meter'),b=document.createElement('strong'),r=document.createElement('small');Object.assign(m,{min:0,max:100,low:20,high:50,optimum:100,value:v.left});m.setAttribute('aria-label',n);b.textContent=v.left+'% left';r.textContent='Resets '+v.resets;p([n+': ',b,m,r])}
    const u=document.createElement('small');u.textContent=(charge('week')===null?'Old reading, measured ':'Measured ')+when(B.at)+'.';p([u])}}
  const J=jobs(a.id),W=plans.filter(p=>a.id===DESK?agents.some(b=>b.id===p.agent):p.agent===a.id),who=t=>a.id===DESK?nameOf(t.agent)+': ':'';
- $('jobbox').hidden=!J.length;for(const t of J)$('jobs').append(off(who(t)+t.text,'Withdraw','tasks/'+t.id));
+ $('jobbox').hidden=!J.length;for(const t of J)$('jobs').append(off(who(t)+(t.idea?t.picked?'Idea, picked: ':'Idea: ':'')+t.text,'Withdraw','tasks/'+t.id));
  $('planbox').hidden=!W.length;for(const p of W)$('plans').append(off(who(p)+p.text+' ('+([...$('t-day').options].find(o=>o.value===p.days)?.text||'Planned')+' at '+p.time+')','Stop','plans/'+p.id));
  const C=log.filter(l=>l.to&&(a.id===DESK||l.agent===a.id||l.to===a.id)).slice(0,10);$('talkbox').hidden=!C.length;for(const l of C){const t=document.createElement('time'),b=document.createElement('strong');t.textContent=when(l.at);b.textContent=nameOf(l.agent)+' to '+nameOf(l.to)+': ';$('talk').append(li(t,b,l.text))}
  const L=reports().filter(l=>a.id===DESK||l.agent===a.id).slice(0,a.id===DESK?12:8);$('logbox').hidden=!L.length;for(const l of L){const t=document.createElement('time');t.textContent=when(l.at);$('log').append(li(t,a.id===DESK?nameOf(l.agent)+': '+l.text:l.text))}
  if(live(a)&&a.connected){$('pause').hidden=false;$('pause').textContent=paused(a)?'Wake up':'Pause'}
  else if(live(a)&&!staff(a)&&!starts[a.id])$('hint').textContent=`No real agent is connected to ${a.name} yet, so nobody picks up its tasks.`;
  const go=starts[a.id];if(go?.error)$('hint').textContent=`Couldn't start ${a.name}: ${go.error}. Its tasks wait for its next run.`;
- else if(jobs(a.id).length&&!staff(a)&&(go||a.connected))$('hint').textContent=paused(a)?'Paused, so its tasks wait.':!go?'It picks up its tasks at its next run.':go.at?`Last start signal ${when(go.at)}.`:'It starts within a minute.';
+ else if(due(a.id).length&&!staff(a)&&(go||a.connected))$('hint').textContent=paused(a)?'Paused, so its tasks wait.':!go?'It picks up its tasks at its next run.':go.at?`Last start signal ${when(go.at)}.`:'It starts within a minute.';
  $('gone').hidden=!a.custom;face(a)}
 $('pause').onclick=async()=>{const a=agents.find(a=>a.id===sel);$('pause').disabled=true;$('err').textContent='';try{await db.doc('controls/'+a.id).set({paused:!paused(a),at:new Date().toISOString()})}catch(e){fail(e)}$('pause').disabled=false};
 let sure=0;$('gone').onclick=async()=>{if(Date.now()-sure>4000){sure=Date.now();$('gone').textContent='Really remove?';setTimeout(()=>$('gone').textContent='Remove resident',4000);return}try{await db.doc('agents/'+sel).delete();sel=null}catch(e){fail(e)}};
@@ -323,7 +333,7 @@ else{const bad=e=>{clearTimeout(slow);$('sum').textContent="Can't reach the vill
   agents=[{id:DESK,name:'Taskmaster',role:'Hands out tasks and judges what comes back',state:'active'},{id:POWER,name:'Power station',role:'Shows how many Claude tokens you have left',state:'active'},...rows(s).filter(a=>!staff(a)).sort((a,b)=>(a.order||0)-(b.order||0))];people();refresh();
   setTimeout(()=>{for(const a of agents)if(a.id in was&&a.lastRun&&a.lastRun!==was[a.id])trip(a);labels()})},bad);
  db.collection('todos').onSnapshot(s=>{todos=rows(s);show()},bad);
- db.collection('tasks').onSnapshot(s=>{tasks=rows(s);if(known&&!still.matches)rounds.push(...tasks.filter(t=>!t.done&&!known.has(t.id)));known=new Set(tasks.map(t=>t.id));people();show()},bad);
+ db.collection('tasks').onSnapshot(s=>{tasks=rows(s);if(known&&!still.matches)rounds.push(...tasks.filter(t=>!t.done&&!t.idea&&!known.has(t.id)));known=new Set(tasks.map(t=>t.id));people();show()},bad);
  db.collection('starts').onSnapshot(s=>{starts=Object.fromEntries(rows(s).map(r=>[r.id,r]));show()},bad);
  db.collection('battery').onSnapshot(s=>{battery=rows(s)[0]||null;draw(0);show()},bad);
  db.collection('plans').onSnapshot(s=>{plans=rows(s).sort((a,b)=>a.time<b.time?-1:1);show()},bad);

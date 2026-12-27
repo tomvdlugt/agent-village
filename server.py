@@ -56,7 +56,7 @@ def waiting(key, col, take=False):
     out = []
     for i, body in db.execute("SELECT id, body FROM docs WHERE col=? ORDER BY json_extract(body,'$.at')", (col,)).fetchall():
         d = json.loads(body)
-        mine = {"tasks": d.get("agent") == key and not d.get("done"),
+        mine = {"tasks": d.get("agent") == key and not d.get("done") and not d.get("idea"),
                 "todos": d.get("agent") == key and d.get("answer") and not d.get("read"),
                 "log": d.get("to") == key and not d.get("read")}[col]
         if mine and time.time() - d.get("taken", 0) > LEASE:
@@ -157,6 +157,9 @@ def report(r):
         if not get("todos", tid):  # one you already ticked off stays done
             put("todos", tid, {"agent": key, "text": str(t["text"])[:300], "done": False, "at": at, **(
                 {"question": True, "options": [str(o)[:40] for o in (t.get("options") or [])[:4]]} if t.get("question") else {})})
+    idea = get("tasks", str(r.get("idea")))
+    if idea and idea.get("agent") == key and idea.get("idea"):
+        put("tasks", str(r["idea"]), {**idea, "picked": at})  # the page writes the last picked one on the board
     for tid in (r.get("done") or [])[:20]:
         task = get("tasks", str(tid))
         if task and task.get("agent") == key:
@@ -247,6 +250,9 @@ class Handler(BaseHTTPRequestHandler):
                 key = self.path[11:]
                 return self.send(200, {
                     "power": get("battery", "claude"),
+                    "ideas": [{"id": i, "text": d.get("text")} for i, d in ((i, json.loads(b)) for i, b in db.execute(
+                        "SELECT id, body FROM docs WHERE col='tasks' ORDER BY json_extract(body,'$.at')").fetchall())
+                        if d.get("agent") == key and d.get("idea") and not d.get("done")],
                     "messages": [{"id": m["id"], "from": m["agent"], "text": m["text"]} for m in waiting(key, "log", True)],
                     "tasks": [{"id": t["id"], "text": t.get("text")} for t in waiting(key, "tasks", True)],
                     "answers": [{"id": t["id"], "question": t.get("text"), "answer": t["answer"]} for t in waiting(key, "todos", True)]})
@@ -286,7 +292,7 @@ class Handler(BaseHTTPRequestHandler):
                 put(col, key, {**old, **self.body()})
             new = get(col, key) or {}
             if isinstance(new.get("agent"), str) and not new.get("read") and (
-                    col == "tasks" and not new.get("done") or col == "todos" and new.get("answer")):
+                    col == "tasks" and not new.get("done") and not new.get("idea") or col == "todos" and new.get("answer")):
                 wake(new["agent"])
         self.change(run)
 
