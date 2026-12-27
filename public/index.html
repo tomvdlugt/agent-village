@@ -234,7 +234,7 @@ function draw(dt){g=g0;g.clearRect(0,0,cv.width,cv.height);LIT=!night;
 const st=$('map'),tags={};
 const when=t=>{const d=new Date(t);if(!t||isNaN(d))return'';const o=d.toDateString()===new Date().toDateString()?'today':d.toLocaleDateString('en-GB',{day:'numeric',month:'short'});return o+' at '+d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})};
 const late=a=>live(a)&&a.connected&&!paused(a)&&a.everyHours&&Date.now()-new Date(a.lastRun)>(a.everyHours+2)*36e5;
-const short=a=>a.id===DESK?(mv[AIDE]?.trip?'Handing out a task':'On the throne'):a.id===POWER?(charge('session')===null?'No reading':charge('session')+'% left now'):mv[a.id]?.trip?(mv[a.id].guest?'Visiting':'Reporting'):!live(a)?'Not moved in':paused(a)?'Paused':late(a)?'Late':a.working?'Working':jobs(a.id).length?'Has a task':'Resting';
+const short=a=>a.id===DESK?(mv[AIDE]?.trip?'Handing out a task':'On the throne'):a.id===POWER?(charge('session')===null?'No reading':charge('session')+'% left now'):mv[a.id]?.trip?(mv[a.id].guest?'Visiting':'Reporting'):!live(a)?'Not moved in':paused(a)?'Paused':late(a)?'Late':a.working?'Working':!a.connected?'Not connected':jobs(a.id).length?'Has a task':'Resting';
 const staff=a=>a.id===DESK||a.id===POWER;
 const jobs=id=>tasks.filter(t=>!t.done&&(id===DESK?agents.some(a=>a.id===t.agent):t.agent===id));
 const open=id=>todos.filter(t=>!t.done&&(id===DESK?agents.some(a=>a.id===t.agent):t.agent===id));
@@ -288,7 +288,7 @@ function show(){const typing=document.activeElement?.id?.startsWith('q-')&&docum
  const C=log.filter(l=>l.to&&(a.id===DESK||l.agent===a.id||l.to===a.id)).slice(0,10);$('talkbox').hidden=!C.length;for(const l of C){const t=document.createElement('time'),b=document.createElement('strong');t.textContent=when(l.at);b.textContent=nameOf(l.agent)+' to '+nameOf(l.to)+': ';$('talk').append(li(t,b,l.text))}
  const L=reports().filter(l=>a.id===DESK||l.agent===a.id).slice(0,a.id===DESK?12:8);$('logbox').hidden=!L.length;for(const l of L){const t=document.createElement('time');t.textContent=when(l.at);$('log').append(li(t,a.id===DESK?nameOf(l.agent)+': '+l.text:l.text))}
  if(live(a)&&a.connected){$('pause').hidden=false;$('pause').textContent=paused(a)?'Wake up':'Pause'}
- else if(live(a)&&!staff(a))$('hint').textContent=`${a.name} doesn't report here by itself yet, so this shows its last known run.`;
+ else if(live(a)&&!staff(a))$('hint').textContent=`No real agent is connected to ${a.name} yet, so nobody picks up its tasks.`;
  $('gone').hidden=!a.custom;face(a)}
 $('pause').onclick=async()=>{const a=agents.find(a=>a.id===sel);$('pause').disabled=true;$('err').textContent='';try{await db.doc('controls/'+a.id).set({paused:!paused(a),at:new Date().toISOString()})}catch(e){fail(e)}$('pause').disabled=false};
 let sure=0;$('gone').onclick=async()=>{if(Date.now()-sure>4000){sure=Date.now();$('gone').textContent='Really remove?';setTimeout(()=>$('gone').textContent='Remove resident',4000);return}try{await db.doc('agents/'+sel).delete();sel=null}catch(e){fail(e)}};

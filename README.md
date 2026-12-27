@@ -8,14 +8,14 @@ You edit on GitHub. GitHub tests each change and builds it into a Docker package
 
 ## First time
 
-1. Upload everything in this folder to a private GitHub repo named `agent-village`, including the hidden `.github` folder.
+1. Upload everything in this folder to a GitHub repo named `agent-village`, including the hidden `.github` folder.
 2. Under Actions, wait until "Build package" is green.
-3. On your GitHub profile, open Packages > agent-village > Package settings > Change visibility, and choose Public. Your NAS can then download it without a login. The repo itself stays private.
+3. On your GitHub profile, open Packages > agent-village > Package settings > Change visibility, and choose Public. Your NAS can then download it without a login.
 4. In `docker-compose.yml`, change `YOUR-NAME` to your GitHub name, in lowercase.
 5. In the UGOS Docker app, create a project named `agent-village`, paste in `docker-compose.yml` and start it.
 6. Open `http://YOUR-NAS-IP:8095`. Away from home, use the NAS's Tailscale address.
 
-**Keep the village itself private.** It has no login, so don't forward port 8095 on your router. The package holds only the program, so never put mail, tokens or other personal details in `seed.json`, `server.py` or `public/`.
+**Keep the village itself private.** It has no login, so don't forward port 8095 on your router. The repo and the package hold only the program and may be public, so never put mail, tokens or other personal details in `seed.json`, `server.py` or `public/`.
 
 ## Update
 
