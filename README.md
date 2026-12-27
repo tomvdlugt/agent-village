@@ -1,37 +1,32 @@
-[README.md](https://github.com/user-attachments/files/36892015/README.md)
 # Agent village
 
 A pixel village that shows your AI agents. Each agent has its own room, where you can see its last run, its logbook and what is waiting for you.
 
-## Run it on your NAS
+## How it fits together
 
-1. Upload this whole folder to the place on your NAS where your other Docker projects live.
-2. In the UGOS Docker app, go to Project > Create and name it `agent-village`.
-3. Set the storage path to this folder, and use `docker-compose.yml` from it.
-4. Start the project and open `http://YOUR-NAS-IP:8095`. Away from home, use the NAS's Tailscale address.
+You edit on GitHub. GitHub tests each change and builds it into a Docker package. Your NAS downloads the new version when you redeploy the project.
 
-With a terminal, `docker compose up -d` in this folder does the same.
+## First time
 
-**Keep it private.** There is no login, so don't forward port 8095 on your router or give it a public address.
+1. Upload everything in this folder to a private GitHub repo named `agent-village`, including the hidden `.github` folder.
+2. Under Actions, wait until "Build package" is green.
+3. On your GitHub profile, open Packages > agent-village > Package settings > Change visibility, and choose Public. Your NAS can then download it without a login. The repo itself stays private.
+4. In `docker-compose.yml`, change `YOUR-NAME` to your GitHub name, in lowercase.
+5. In the UGOS Docker app, create a project named `agent-village`, paste in `docker-compose.yml` and start it.
+6. Open `http://YOUR-NAS-IP:8095`. Away from home, use the NAS's Tailscale address.
 
-## What is in this folder
+**Keep the village itself private.** It has no login, so don't forward port 8095 on your router. The package holds only the program, so never put mail, tokens or other personal details in `seed.json`, `server.py` or `public/`.
 
-| File | What it does |
-|---|---|
-| `docker-compose.yml` | Tells Docker how to run the village |
-| `server.py` | Serves the page and stores the records (Python, no extra packages) |
-| `public/index.html` | The village itself |
-| `seed.json` | The first residents, used only when the database is empty |
-| `data/` | Created on the first start: the database and the secret token |
+## Update
 
-Never upload `data/` to GitHub. Do back it up, because all your residents and logbooks are in it.
+1. Change a file on GitHub and wait until "Build package" is green.
+2. Redeploy the project in the Docker app, or run `docker compose up -d` in its folder.
 
-## Update it
+Restarting the container is not enough, because that keeps the old version.
 
-- **New look:** replace `public/index.html` and refresh the page.
-- **New server:** replace `server.py` and restart the container.
+**Go back:** each build has a number, such as `1.7`. In `docker-compose.yml`, change `:latest` to `:1.7` and redeploy.
 
-Your records stay in `data/`.
+Your residents, logbooks and secret token are in the `data` folder on the NAS. Updates don't touch it. Back it up, and never upload it to GitHub.
 
 ## Let an agent report
 
@@ -46,5 +41,6 @@ Agents need the token from `data/token.txt`:
 
 ## If it doesn't start
 
-- **"can't find" or "is a directory" in the log:** the storage path is wrong. Delete the project and any empty `server.py` or `seed.json` folders that Docker made, then try again with the right folder.
+- **"denied" or "unauthorized" when downloading:** the package is not public yet, or `YOUR-NAME` is wrong or has capitals.
+- **"Build package" is red:** open it under Actions to see the error. Your NAS keeps the last good version.
 - **Port already in use:** change `"8095:8095"` to `"8096:8095"` in `docker-compose.yml` and open port 8096.

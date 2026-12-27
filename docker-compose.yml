@@ -1,0 +1,17 @@
+# Change YOUR-NAME to your GitHub name, in lowercase. That is the only edit.
+services:
+  agent-village:
+    image: ghcr.io/YOUR-NAME/agent-village:latest
+    pull_policy: always   # fetches the newest version each time the project is deployed
+    container_name: agent-village
+    restart: unless-stopped
+    environment:
+      TZ: Europe/Amsterdam
+    ports:
+      - "8095:8095"
+    volumes:
+      - ./data:/data
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m

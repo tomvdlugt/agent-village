@@ -1,0 +1,5 @@
+{
+  "agents/mailbot": {"name": "Mailbot", "role": "Sorts your mail and keeps the inbox tidy", "state": "active", "connected": false, "order": 1, "everyHours": 24, "schedule": "Runs every day at 06:41."},
+  "agents/leftover": {"name": "Leftover worker", "role": "Uses spare weekly tokens on jobs you pick", "state": "planned", "connected": false, "order": 2, "summary": "Install leftover in Claude Code and run one small job first."},
+  "agents/ponytail": {"name": "Ponytail inspector", "role": "Audits your repos once a week", "state": "planned", "connected": false, "order": 3, "summary": "Add ponytail-audit.yml to a repo first."}
+}

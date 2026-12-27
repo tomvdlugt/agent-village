@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agent village</title>
+<meta name="claude:search" content="An isometric pixel-art village where every AI agent is a little character with its own open-roofed room. You click a resident to see its last run, results, activity log and the things waiting for you, and you can add new residents. Looks like a cosy retro online hotel game crossed with a monitoring dashboard for bots and automations.">
+<style>
+:root{color-scheme:light dark;--sky:light-dark(#8fd3e0,#171c47);--ink:light-dark(#1d1a2b,#f3f0ff);--panel:light-dark(#fffdf6,#262b5c);--soft:light-dark(#e6f3f2,#323875);--mut:light-dark(#575368,#bdbbe0);--line:light-dark(#1d1a2b,#0b0d26);--hot:light-dark(#c2371f,#ff8f6b);--btn:light-dark(#ffcf3f,#ffcf3f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--sky);color:var(--ink);font:16px/1.5 "Atkinson Hyperlegible",Verdana,sans-serif;overflow-x:clip}
+h1,h2,h3,button,.tag{font-family:"Pixelify Sans","Trebuchet MS",sans-serif;line-height:1.1;margin:0}
+button,input{font-size:16px;color:inherit}
+button{min-height:44px;padding:8px 16px;border:2px solid var(--line);border-radius:6px;background:var(--btn);color:#1d1a2b;box-shadow:inset 0 -4px 0 #0002;cursor:pointer}
+button:active{box-shadow:none}button:not(.tag):active{transform:translateY(1px)}button:disabled{opacity:.55;cursor:default}
+button.quiet{background:var(--soft);color:var(--ink)}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Pixelify+Sans:wght@500;700&display=swap">
+</head><body>
+<style>
+header{display:flex;flex-wrap:wrap;gap:4px 20px;align-items:baseline;justify-content:space-between;padding:18px max(16px,3vw) 0}
+h1{font-size:clamp(32px,5vw,46px)}#sum{margin:0;font-weight:700}
+main{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;max-width:1360px;margin:auto;padding:0 max(16px,3vw) 40px}
+@media(min-width:980px){main{grid-template-columns:minmax(0,1.75fr) minmax(320px,1fr);align-items:start}#side{margin-top:20px}}
+#stage{position:relative;margin-inline:-8px}canvas{display:block;width:100%;image-rendering:pixelated}
+#stage canvas{cursor:pointer}
+.tag{position:absolute;transform:translate(-50%,-100%);min-height:44px;display:grid;place-content:center;padding:3px 10px;background:var(--panel);color:var(--ink);font-size:15px;white-space:nowrap;box-shadow:none;text-align:center}
+.tag small{display:block;font:13px/1.2 "Atkinson Hyperlegible",sans-serif;color:var(--mut)}
+.tag[aria-pressed=true]{background:var(--btn);color:#1d1a2b}.tag[aria-pressed=true] small{color:#3b3650}
+.tag b{position:absolute;right:-10px;top:-10px;min-width:22px;height:22px;border-radius:11px;background:#c2371f;color:#fff;font:700 13px/22px "Atkinson Hyperlegible",sans-serif}
+@media(max-width:520px){.tag{padding:2px 7px;font-size:14px}.tag small{display:none}}
+</style>
+<header><h1>Agent village</h1><p id="sum" role="status">Waking up the village…</p></header>
+<main>
+<div id="stage"><canvas id="world" aria-label="Isometric pixel village with one room per agent"></canvas></div>
+<style>
+#side{display:grid;gap:14px}
+.box{background:var(--panel);border:2px solid var(--line);border-radius:10px;padding:16px}
+.who{display:flex;gap:14px;align-items:center}.who canvas{width:84px;flex:none;background:var(--soft);border:2px solid var(--line);border-radius:8px}
+h2{font-size:28px}h3{font-size:19px;margin:18px 0 6px}.box p{margin:4px 0}.mut{color:var(--mut)}
+#stats{display:flex;flex-wrap:wrap;gap:8px 22px;margin:14px 0 0;padding:0}#stats div{display:flex;flex-direction:column-reverse}#stats dt{font-size:14px;color:var(--mut)}#stats dd{margin:0;font:700 28px/1.1 "Pixelify Sans",sans-serif}
+ul{list-style:none;margin:0;padding:0}#needs li{display:flex;gap:10px;align-items:center;justify-content:space-between;background:var(--soft);border-radius:8px;padding:8px 10px;margin-bottom:6px}
+#needs button{flex:none}
+#log li{padding:8px 0;border-top:1px solid color-mix(in srgb,var(--mut) 35%,transparent);overflow-wrap:anywhere}#log time{font-size:14px;color:var(--mut);display:block}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font:700 19px "Pixelify Sans",sans-serif}
+form label{display:block;margin-top:10px;font-weight:700}input{width:100%;min-height:44px;margin-top:4px;padding:8px 10px;border:2px solid var(--line);border-radius:6px;background:var(--soft)}form button{margin-top:14px}
+#err{color:var(--hot);font-weight:700}
+</style>
+<div id="side">
+<section class="box" id="card" aria-live="polite">
+<div class="who"><canvas id="face" width="42" height="42" aria-hidden="true"></canvas><div><h2 id="nm">Nobody home yet</h2><p id="role" class="mut">Agents move in as they start reporting to the village.</p></div></div>
+<p id="state" style="margin-top:12px"></p>
+<dl id="stats"></dl>
+<div id="needbox" hidden><h3>Waiting for you</h3><ul id="needs"></ul></div>
+<div id="logbox" hidden><h3>Logbook</h3><ul id="log"></ul></div>
+<div class="acts"><button id="pause" hidden></button><button id="gone" class="quiet" hidden>Remove resident</button></div>
+<p id="hint" class="mut"></p><p id="err" role="alert"></p>
+</section>
+<details class="box" id="adder"><summary>Add a resident</summary>
+<form id="add"><label for="f-name">Name</label><input id="f-name" maxlength="22" required autocomplete="off">
+<label for="f-role">What does it do?</label><input id="f-role" maxlength="90" required autocomplete="off">
+<label for="f-where">Where does it run?</label><input id="f-where" maxlength="60" autocomplete="off" placeholder="Claude, GitHub, your computer">
+<button>Build a room</button><p class="mut">This reserves a room. The agent itself still has to be set up and connected.</p></form></details>
+</div>
+</main>
+<script>
+/* NAS version: the same page, with its records kept by server.py */
+{const subs=[];let last='',S=null;
+const snap=c=>({docs:(S[c]||[]).map(d=>({id:d.id,data:()=>d.data}))});
+const load=async()=>{const r=await fetch('/api/state');if(!r.ok)throw Error(r.status);const t=await r.text();if(t===last)return;last=t;S=JSON.parse(t);S.log.sort((a,b)=>new Date(b.data.at)-new Date(a.data.at));subs.forEach(s=>s.f(snap(s.c)))};
+const send=async(m,p,b)=>{const r=await fetch('/api/doc/'+p,{method:m,headers:{'X-Village':'1','Content-Type':'application/json'},body:b&&JSON.stringify(b)});if(!r.ok)throw Error(r.status);await load()};
+const col=c=>({orderBy(){return this},limit(){return this},onSnapshot(f,e){subs.push({c,f});S?f(snap(c)):load().catch(e||console.error)}});
+window.claude={use:async n=>n==='db'?{collection:col,doc:p=>({set:b=>send('PUT',p,b),update:b=>send('PATCH',p,b),delete:()=>send('DELETE',p)})}:null};
+setInterval(()=>{if(!document.hidden)load().catch(()=>{})},5000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)load().catch(()=>{})})}
+</script>
+<script type="module">
+{
+const $=i=>document.getElementById(i),cv=$('world'),g0=cv.getContext('2d'),still=matchMedia('(prefers-reduced-motion:reduce)');
+let g=g0,agents=[],todos=[],log=[],ctl={},sel=null,db=null,LIT=true,night=false,R=2,GX=13,GY=13,OX=0,OY=0,tick=0,loaded=false;
+/* ---------- pixel drawing ---------- */
+const hex=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)),memo={};
+const mix=(a,b,t)=>{const k=a+b+t;if(memo[k])return memo[k];const x=hex(a),y=hex(b);return memo[k]='#'+x.map((v,i)=>Math.round(v+(y[i]-v)*t).toString(16).padStart(2,'0')).join('')};
+const C=c=>LIT?c:night?mix(c,'#1a2058',.58):mix(c,'#8aa7a6',.42);
+const rect=(x,y,w,h,c)=>{g.fillStyle=C(c);g.fillRect(Math.round(x),Math.round(y),w,h)};
+function poly(p,c){g.fillStyle=C(c);let a=1e9,b=-1e9;for(const q of p){a=Math.min(a,q[1]);b=Math.max(b,q[1])}
+ for(let y=Math.round(a);y<Math.round(b);y++){const v=y+.5;let l=1e9,r=-1e9;for(let i=0;i<p.length;i++){const [x1,y1]=p[i],[x2,y2]=p[(i+1)%p.length];if((y1<=v)!==(y2<=v)){const x=x1+(v-y1)/(y2-y1)*(x2-x1);l=Math.min(l,x);r=Math.max(r,x)}}
+ l=Math.round(l);r=Math.round(r);if(r>l)g.fillRect(l,y,r-l,1)}}
+const P=(x,y,z=0)=>[OX+(x-y)*16,OY+(x+y)*8-z];
+const flat=(x,y,w,d,c,z=0)=>poly([P(x,y,z),P(x+w,y,z),P(x+w,y+d,z),P(x,y+d,z)],c);
+function box(x,y,w,d,h,c,z=0){const t=z+h;poly([P(x,y+d,z),P(x+w,y+d,z),P(x+w,y+d,t),P(x,y+d,t)],mix(c,'#1d1a2b',.18));poly([P(x+w,y,z),P(x+w,y+d,z),P(x+w,y+d,t),P(x+w,y,t)],mix(c,'#1d1a2b',.36));flat(x,y,w,d,mix(c,'#ffffff',.12),t)}
+/* ---------- residents ---------- */
+const O='#1d1a2b',looks={
+ mailbot:{skin:'#c9d3e2',shirt:'#2f6fd6',pants:'#24407e',robot:1,cap:'#2f6fd6'},
+ leftover:{skin:'#e8b48a',shirt:'#e8702a',pants:'#3d5a80',hair:'#5a3420',helmet:1},
+ ponytail:{skin:'#f0b896',shirt:'#34324a',pants:'#6b6248',hair:'#8a4b22',admin:1}};
+const pal=['#d6336c','#1f9e89','#e0a100','#4263eb','#7048b6'],skins=['#f0c6a0','#c98e62','#8a5a3c','#e8b48a'],hairs=['#2b1d18','#d9a441','#7a3b22','#444a5e'];
+const look=id=>looks[id]||(()=>{let h=7;for(const c of id)h=(h*31+c.charCodeAt(0))>>>0;return looks[id]={skin:skins[h%4],shirt:pal[h%5],pants:'#2f3557',hair:hairs[(h>>4)%4]}})();
+function guy(sx,sy,L,f,flip,walk,sleep){sx=Math.round(sx);sy=Math.round(sy);const r=(x,y,w,h,c)=>rect(flip?sx-x-w:sx+x,sy+y,w,h,c),bob=walk?f%2:0,s1=walk&&f%4<2?2:0,s2=walk&&f%4>1?2:0;
+ g.fillStyle='rgba(20,18,50,.28)';if(L.admin)g.fillRect(sx-11,sy-2,22,3);g.fillRect(sx-7,sy-2,14,3);g.fillRect(sx-5,sy-3,10,5);
+ if(L.admin)return admin(r,sx,sy,L,f,bob,s1,s2,sleep);
+ r(-5,-8-s1,4,8,O);r(1,-8-s2,4,8,O);r(-4,-8-s1,2,6,L.pants);r(2,-8-s2,2,6,L.pants);
+ sy-=bob;r(-6,-18,12,11,O);r(-5,-17,10,9,L.shirt);r(-5,-17,2,9,mix(L.shirt,O,.25));
+ r(-8,-17,3,9,O);r(5,-17,3,9,O);r(-7,-16,1,5,L.shirt);r(6,-16,1,5,L.shirt);r(-7,-11,1,2,L.skin);r(6,-11,1,2,L.skin);
+ r(-7,-30,14,13,O);r(-6,-29,12,11,L.skin);r(-6,-29,2,11,mix(L.skin,O,.18));
+ if(L.robot){r(-3,-26,9,5,O);if(sleep)r(-1,-23,6,1,'#6fe3f2');else{r(-1,-25,2,3,'#6fe3f2');r(3,-25,2,3,'#6fe3f2')}r(-7,-32,14,4,O);r(-6,-31,12,2,L.cap);r(4,-29,5,2,O);r(-1,-31,3,2,'#ffcf3f');r(-1,-36,2,4,O);r(-2,-38,4,3,f%8<4&&!sleep?'#ff6b4a':'#a33a2a')}
+ else{if(sleep){r(0,-23,2,1,O);r(3,-23,2,1,O)}else{r(0,-25,1,3,O);r(4,-25,1,3,O)}r(2,-20,2,1,mix(L.skin,'#a03030',.5));
+  if(L.helmet){r(-8,-32,16,6,O);r(-7,-31,14,3,'#ffcf3f');r(-7,-28,15,1,'#d99a14');r(-1,-32,3,4,'#ffe48a')}
+  else{r(-7,-32,14,5,O);r(-6,-31,12,4,L.hair);r(-6,-28,3,7,L.hair);if(L.tail){r(-12,-28,6,12,O);r(-11,-27,4,9,L.hair);r(-7,-28,2,3,'#6fe3f2')}}}}
+function admin(r,sx,sy,L,f,bob,s1,s2,sleep){const b=-bob,q=(x,y,w,h,c)=>r(x,y+b,w,h,c),H=L.hair,D=mix(H,O,.3);
+ r(-8,-7-s1,7,7,O);r(1,-7-s2,7,7,O);r(-7,-7-s1,5,4,L.pants);r(2,-7-s2,5,4,L.pants);r(-7,-3-s1,5,2,'#8d8798');r(2,-3-s2,5,2,'#8d8798');
+ q(-14,-29,6,4,O);q(-16,-26,6,15,O);q(-15,-26,4,12,H);q(-14,-14,2,2,H);q(-13,-28,5,3,H);q(-15,-22,4,2,'#7ee081');
+ q(-10,-19,20,13,O);q(-13,-15,26,9,O);q(-9,-18,18,10,L.shirt);q(-12,-14,24,7,L.shirt);q(-12,-14,4,7,mix(L.shirt,O,.35));q(-10,-8,20,1,L.skin);
+ q(1,-14,1,1,'#7ee081');q(2,-13,1,1,'#7ee081');q(1,-12,1,1,'#7ee081');q(4,-12,3,1,'#7ee081');
+ q(-15,-18,5,10,O);q(-14,-17,3,4,L.shirt);q(-14,-13,3,4,L.skin);
+ q(10,-18,5,10,O);q(11,-17,3,4,L.shirt);q(11,-13,3,4,L.skin);q(14,-19,6,11,O);q(15,-18,4,1,'#c9ced8');q(15,-17,4,8,'#23262f');q(15,-15,4,1,'#8cff3f');q(15,-13,4,2,'#8cff3f');q(15,-17,1,8,'#4a5060');
+ q(-8,-32,16,15,O);q(-7,-31,14,12,L.skin);q(-7,-31,2,9,H);q(-7,-32,14,4,H);q(-5,-31,8,1,mix(H,'#ffffff',.3));
+ if(sleep){q(0,-26,2,1,O);q(4,-26,2,1,O)}else{q(0,-27,1,3,O);q(4,-27,1,3,O)}q(-1,-28,3,1,D);q(3,-28,3,1,D);q(2,-25,2,2,mix(L.skin,'#c05a4a',.35));
+ const B=mix(L.skin,H,.42),B2=mix(L.skin,H,.8);q(-7,-23,14,4,B);q(-5,-24,3,1,B);q(-6,-19,12,3,O);q(-5,-19,10,2,B);for(let i=0;i<7;i++){q(-6+i*2,-22,1,1,B2);q(-5+i*2,-20,1,1,B2)}for(let i=0;i<5;i++)q(-4+i*2,-18,1,1,B2);q(1,-23,5,1,B2);q(1,-21,4,1,O);
+ q(-7,-34,13,2,O);q(-7,-28,4,6,O);q(-6,-27,2,4,'#7ee081')}
+/* ---------- rooms: local tiles 0..4 ---------- */
+const wall={mailbot:'#f2c14e',leftover:'#7fb7a3',ponytail:'#9c8fc4'},floor={mailbot:['#c98b52','#bd7f47'],leftover:['#9aa3ad','#8d97a2'],ponytail:['#5a5f7d','#535874']};
+const furn={
+mailbot:(x,y,q)=>{q(x+.6,y+.4,()=>{box(x+2.4,y+.1,1.5,.4,27,'#8a5530');for(let i=0;i<12;i++){const [a,b]=P(x+2.5+(i%4)*.35,y+.5,23-(i/4|0)*8);rect(a,b,4,5,O);rect(a+1,b+2,3,3,['#fffdf6','#ff8f6b','#8fd3e0'][i%3])}});
+ q(x+1.2,y+1,()=>{box(x+.4,y+.7,1.9,.8,11,'#a8683a');flat(x+.6,y+.85,.5,.4,'#fffdf6',12);flat(x+.75,y+.95,.5,.4,'#ffe9b8',14);box(x+1.6,y+.85,.4,.4,5,'#c2371f',11)});
+ q(x+.6,y+3.2,()=>{box(x+.3,y+2.9,.7,.7,12,'#c2371f');flat(x+.45,y+3.05,.4,.15,O,12.5)})},
+leftover:(x,y,q)=>{q(x+.6,y+.4,()=>{box(x+2.6,y+.2,1,.7,26,'#4b5563');const [a,b]=P(x+2.7,y+.9,22);rect(a,b,10,18,O);for(let i=0;i<5;i++)rect(a+2,b+14-i*3,6,2,i<3?'#7ee081':'#39424e')});
+ q(x+1.2,y+1,()=>{box(x+.4,y+.6,1.8,.8,11,'#c98b52');box(x+.6,y+.8,.5,.4,4,'#c2371f',11);flat(x+1.5,y+.8,.5,.3,'#dfe6ee',12)})},
+ponytail:(x,y,q)=>{q(x+.6,y+.4,()=>{for(let i=0;i<2;i++){box(x+2.3+i*.8,y+.1,.7,.6,30,'#3a3f55');for(let k=0;k<6;k++){const [a,b]=P(x+2.4+i*.8,y+.7,26-k*4);rect(a,b+1,7,2,O);rect(a+1,b+1,1,1,k%2?'#7ee081':'#ffcf3f');rect(a+3,b+1,1,1,(tick+k+i*3)%5?'#7ee081':'#ff6b4a')}}});
+ q(x+1.2,y+1,()=>{box(x+.2,y+.7,2,.8,11,'#5b3a29');for(let i=0;i<2;i++){box(x+.35+i*.85,y+.8,.7,.12,11,'#2b2f45',11);const [a,b]=P(x+.4+i*.85,y+.92,20);rect(a,b+2,8,6,i?'#8fd3e0':'#123b2a');if(!i){rect(a+1,b+3,4,1,'#7ee081');rect(a+1,b+5,6,1,'#7ee081')}}});
+ q(x+.5,y+3.2,()=>{for(const [u,v,c] of [[.3,2.9,'#2b2f3a'],[.6,3.1,'#2b2f3a'],[.3,3.3,'#2b2f3a']]){box(x+u,y+v,.2,.2,8,c);box(x+u,y+v,.2,.2,2,'#8cff3f',3)}})},
+any:(x,y,q)=>{q(x+.6,y+.4,()=>{box(x+.2,y+.2,1,2,7,'#fffdf6');box(x+.2,y+.8,1,1.4,2,'#4d7ea8',7)});q(x+3,y+.5,()=>{box(x+3.1,y+.3,.5,.5,7,'#b5562f');const [a,b]=P(x+3.35,y+.55,8);rect(a-5,b-12,10,10,'#2f8f4e');rect(a-3,b-15,6,5,'#49b265')})}};
+const crates=(x,y,q)=>{q(x+1,y+1,()=>{box(x+.5,y+.5,1,1,13,'#c98b52');box(x+.7,y+.6,.7,.7,10,'#d9a066',13)});q(x+2.6,y+.8,()=>box(x+2.2,y+.5,.9,.9,11,'#b5763f'))};
+const route=[[1.4,2.1],[3.1,2.1],[3.1,3.3],[1.6,3.3],[1.6,2.1]],mv={};
+const paused=a=>a.connected&&ctl[a.id]?.paused,live=a=>a.state==='active',plot=i=>[1+7*(i%2),1+7*(i/2|0)];
+function step(a,dt){const m=mv[a.id]??={i:0,x:route[0][0],y:route[0][1],w:2+Math.random()*4,flip:false,go:false};m.w-=dt;m.go=false;if(paused(a)||a.working){m.x=route[0][0];m.y=route[0][1];return m}
+ if(m.w>0)return m;const n=route[(m.i+1)%route.length],dx=n[0]-m.x,dy=n[1]-m.y,d=Math.hypot(dx,dy),s=1.1*dt;if(d<=s){m.x=n[0];m.y=n[1];m.i=(m.i+1)%route.length;m.w=2+Math.random()*6}else{m.x+=dx/d*s;m.y+=dy/d*s;m.go=true;m.flip=dx-dy<0}return m}
+function tree(x,y){const [a,b]=P(x+.5,y+.5);rect(a-7,b-2,14,4,night?'#1a3a3a':'#4f9a50');rect(a-2,b-12,4,12,'#7a4a2a');for(const [w,h,t,c] of [[22,10,-26,'#2c7d46'],[18,8,-32,'#379355'],[12,7,-37,'#4fb06a']]){rect(a-w/2,b+t,w,h+4,O);rect(a-w/2+1,b+t+1,w-2,h+2,c);rect(a-w/2+2,b+t+1,w/3|0,3,mix(c,'#ffffff',.25))}}
+function lamp(x,y){const [a,b]=P(x+.5,y+.5);rect(a-1,b-26,3,26,O);const l=LIT;LIT=true;rect(a-4,b-33,9,8,O);rect(a-3,b-32,7,6,night?'#ffe48a':'#fffdf6');if(night){g.fillStyle='rgba(255,220,120,.16)';g.fillRect(a-12,b-40,25,44);g.fillRect(a-17,b-34,35,30)}LIT=l}
+function size(){R=Math.max(2,Math.ceil((agents.length+1)/2));GY=7*R-1;GX=13;OX=GY*16+12;OY=84;cv.width=(GX+GY)*16+24;cv.height=(GX+GY)*8+OY+20}
+function draw(dt){g=g0;g.clearRect(0,0,cv.width,cv.height);LIT=!night;
+ poly([P(0,GY),P(GX,GY),P(GX,GY,-12),P(0,GY,-12)],'#9a6238');poly([P(GX,0),P(GX,GY),P(GX,GY,-12),P(GX,0,-12)],'#7c4c2a');
+ for(let x=0;x<GX;x++)for(let y=0;y<GY;y++){const a=x%7,b=y%7,p=a===6||b===6||(a===5&&b===3);flat(x,y,1,1,p?((x+y)%2?'#ead7a4':'#e2cc94'):((x+y)%2?'#7cc95f':'#74c057'))}
+ const Q=[],q=(x,y,f,l=LIT)=>Q.push([x+y,f,l]);
+ for(let r=0;r<R-1;r++)q(6,6+7*r,()=>{const y=6+7*r;box(6.05,y+.05,.9,.9,7,'#c9ced8');flat(6.2,y+.2,.6,.6,'#4fb8dc',7.5);const [a,b]=P(6.5,y+.5,8),h=still.matches?9:8+(tick>>1)%3;rect(a-1,b-h,2,h,'#d9f5ff');rect(a-4,b-h+3,2,3,'#d9f5ff');rect(a+2,b-h+3,2,3,'#d9f5ff')});
+ for(const [x,y] of [[0,0],[12,0],[0,GY-1],[0,5],[5,0],[7,0],[0,7],[12,GY-1]])q(x+.3,y+.3,()=>tree(x,y));
+ for(let r=0;r<R-1;r++){const k=7*r;q(5,7+k,()=>lamp(5,7+k));q(7,5+k,()=>lamp(7,5+k))}
+ for(let i=0;i<2*R;i++){const a=agents[i],[x,y]=plot(i);
+  if(!a){for(let k=0;k<4;k++){q(x+k,y-.2,()=>box(x+k,y,.2,.2,9,'#fffdf6'));q(x-.2,y+k,()=>box(x,y+k,.2,.2,9,'#fffdf6'))}q(x+2,y+2,()=>{const [s,t]=P(x+2,y+2);rect(s-1,t-14,3,14,'#7a4a2a');rect(s-13,t-28,27,16,O);rect(s-12,t-27,25,14,'#fffdf6');rect(s-6,t-21,13,2,'#1f9e89');rect(s-1,t-26,3,12,'#1f9e89')});continue}
+  const on=live(a)&&!paused(a),W=wall[a.id]||mix(look(a.id).shirt,'#ffffff',.5),F=floor[a.id]||['#d9b98a','#d0ae7c'];
+  LIT=on;for(let u=0;u<4;u++)for(let v=0;v<4;v++)flat(x+u,y+v,1,1,F[(u+v)%2]);if(on)flat(x+1.1,y+1.8,2.4,1.8,mix(W,'#ffffff',.35));
+  for(let k=0;k<4;k++){q(x-.7,y+k-.5,()=>{box(x-.18,y+k,.18,1,34,W);if(k===1||k===2){const p=[P(x,y+k+.2,26),P(x,y+k+.8,26),P(x,y+k+.8,13),P(x,y+k+.2,13)];poly(p,'#fffdf6');poly([P(x,y+k+.28,24),P(x,y+k+.72,24),P(x,y+k+.72,15),P(x,y+k+.28,15)],night?'#3a4596':'#8fd3e0')}},on);q(x+k-.5,y-.7,()=>box(x+k,y-.18,1,.18,34,W),on)}
+  const qq=(u,v,f)=>q(u,v,f,on);(live(a)?furn[a.id]||furn.any:crates)(x,y,qq);
+  if(live(a)){const m=step(a,dt),z=paused(a);q(x+m.x,y+m.y,()=>{const [s,t]=P(x+m.x,y+m.y);guy(s,t,look(a.id),tick,m.flip,m.go,z);if(z){const n=(tick>>2)%3,l=LIT;LIT=true;for(let k=0;k<=n;k++){const e=s+9+k*6,h=t-32-k*7;rect(e,h,5,1,'#fffdf6');rect(e+2,h+2,2,1,'#fffdf6');rect(e+3,h+1,1,1,'#fffdf6');rect(e+1,h+3,1,1,'#fffdf6');rect(e,h+4,5,1,'#fffdf6')}LIT=l}},on);a._at=[x+m.x,y+m.y]}
+  else q(x+4.6,y+2.5,()=>{const [s,t]=P(x+4.6,y+2.5);guy(s,t,look(a.id),0,true,false,false);rect(s+8,t-9,12,10,O);rect(s+9,t-8,10,8,'#b5562f');rect(s+12,t-11,4,2,O)},!night)}
+ Q.sort((a,b)=>a[0]-b[0]);for(const [,f,l] of Q){LIT=l;f()}}
+/* ---------- labels ---------- */
+const st=$('stage'),tags={};
+const when=t=>{const d=new Date(t);if(!t||isNaN(d))return'';const o=d.toDateString()===new Date().toDateString()?'today':d.toLocaleDateString('en-GB',{day:'numeric',month:'short'});return o+' at '+d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})};
+const late=a=>live(a)&&a.connected&&!paused(a)&&a.everyHours&&Date.now()-new Date(a.lastRun)>(a.everyHours+2)*36e5;
+const short=a=>!live(a)?'Not moved in':paused(a)?'Paused':late(a)?'Late':a.working?'Working':'Resting';
+const open=id=>todos.filter(t=>t.agent===id&&!t.done);
+function labels(){for(const k in tags)if(!agents.some(a=>a.id===k)){tags[k].remove();delete tags[k]}
+ agents.forEach((a,i)=>{let b=tags[a.id];if(!b){b=tags[a.id]=document.createElement('button');b.className='tag';b.type='button';b.onclick=()=>pick(a.id);st.append(b)}
+ const [x,y]=plot(i),[s,t]=P(x,y,40);b.style.left=s/cv.width*100+'%';b.style.top=t/cv.height*100+'%';b.setAttribute('aria-pressed',a.id===sel);const n=open(a.id).length,m=document.createElement('small');m.textContent=short(a);b.replaceChildren(a.name||a.id,m);if(n){const e=document.createElement('b');e.textContent=n;e.title=n+' waiting for you';b.append(e)}})}
+cv.onclick=e=>{const r=cv.getBoundingClientRect(),u=(e.clientX-r.left)/r.width*cv.width-OX,v=(e.clientY-r.top)/r.height*cv.height-OY+10,x=(u/16+v/8)/2,y=(v/8-u/16)/2;const i=agents.findIndex((_,k)=>{const [a,b]=plot(k);return x>a-1&&x<a+5&&y>b-1&&y<b+5});if(i>=0)pick(agents[i].id);else{const [a,b]=plot(agents.length);if(x>a-1&&x<a+5&&y>b-1&&y<b+5){$('adder').open=true;$('f-name').focus()}}};
+/* ---------- card ---------- */
+const li=(...k)=>{const e=document.createElement('li');e.append(...k);return e},fail=e=>{$('err').textContent="That didn't save. Check your connection and try again.";console.error(e)};
+function pick(id){sel=id;show()}
+function show(){if(!sel||!agents.some(a=>a.id===sel))sel=agents[0]?.id||null;labels();
+ const n=agents.filter(live).length,w=todos.filter(t=>!t.done).length;if(loaded)$('sum').textContent=agents.length?`${n} ${n===1?'agent':'agents'} running, ${w} ${w===1?'thing':'things'} waiting for you`:'No residents yet';
+ const a=agents.find(a=>a.id===sel);$('stats').replaceChildren();$('needs').replaceChildren();$('log').replaceChildren();
+ for(const i of['needbox','logbox','pause','gone'])$(i).hidden=true;$('hint').textContent='';if(!a){$('state').textContent=loaded?'Add a resident below to reserve the first room.':'';if(loaded){$('nm').textContent='Nobody home yet'}return}
+ $('nm').textContent=a.name||a.id;$('role').textContent=a.role||'';
+ $('state').textContent=!live(a)?'Not moved in yet. '+(a.summary||''):(paused(a)?'Paused. It skips its next runs until you wake it. ':late(a)?'It has missed a run. ':'')+(a.lastRun?`Last run ${when(a.lastRun)}. `:'')+(a.schedule||'');
+ for(const s of a.stats||[]){const d=document.createElement('div'),t=document.createElement('dt'),v=document.createElement('dd');t.textContent=s.label;v.textContent=s.value;d.append(t,v);$('stats').append(d)}
+ const T=open(a.id);$('needbox').hidden=!T.length;for(const t of T){const s=document.createElement('span'),b=document.createElement('button');s.textContent=t.text;b.textContent='Done';b.onclick=async()=>{b.disabled=true;$('err').textContent='';try{await db.doc('todos/'+t.id).update({done:true,doneAt:new Date().toISOString()})}catch(e){b.disabled=false;fail(e)}};$('needs').append(li(s,b))}
+ const L=log.filter(l=>l.agent===a.id).slice(0,8);$('logbox').hidden=!L.length;for(const l of L){const t=document.createElement('time');t.textContent=when(l.at);$('log').append(li(t,l.text))}
+ if(live(a)&&a.connected){$('pause').hidden=false;$('pause').textContent=paused(a)?'Wake up':'Pause'}
+ else if(live(a))$('hint').textContent=`${a.name} doesn't report here by itself yet, so this shows its last known run.`;
+ $('gone').hidden=!a.custom;face(a)}
+$('pause').onclick=async()=>{const a=agents.find(a=>a.id===sel);$('pause').disabled=true;$('err').textContent='';try{await db.doc('controls/'+a.id).set({paused:!paused(a),at:new Date().toISOString()})}catch(e){fail(e)}$('pause').disabled=false};
+let sure=0;$('gone').onclick=async()=>{if(Date.now()-sure>4000){sure=Date.now();$('gone').textContent='Really remove?';setTimeout(()=>$('gone').textContent='Remove resident',4000);return}try{await db.doc('agents/'+sel).delete();sel=null}catch(e){fail(e)}};
+function face(a){const c=$('face').getContext('2d');g=c;const l=LIT;LIT=true;c.clearRect(0,0,42,42);guy(looks[a.id]?.admin?20:21,41,look(a.id),0,false,false,paused(a));LIT=l;g=g0}
+$('add').onsubmit=async e=>{e.preventDefault();$('err').textContent='';const n=$('f-name').value.trim();if(!db||!n)return fail('no db');const id=(n.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'agent')+'-'+Date.now().toString(36);
+ try{await db.doc('agents/'+id).set({name:n,role:$('f-role').value.trim(),where:$('f-where').value.trim(),summary:$('f-where').value.trim()?'Will run in: '+$('f-where').value.trim()+'.':'',state:'planned',connected:false,custom:true,order:Date.now()});sel=id;e.target.reset();$('adder').open=false;show()}catch(x){fail(x)}};
+/* ---------- run ---------- */
+const theme=()=>{const t=document.documentElement.dataset.theme;night=t?t==='dark':matchMedia('(prefers-color-scheme:dark)').matches};
+theme();size();draw(0);
+const ob=new MutationObserver(()=>{theme();draw(0)});ob.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});matchMedia('(prefers-color-scheme:dark)').addEventListener('change',()=>{theme();draw(0)});
+setInterval(()=>{if(document.hidden||still.matches)return;tick++;draw(.11)},110);
+function refresh(){size();draw(0);show()}
+const hot=window.claude?.hot,ids=['f-name','f-role','f-where'];
+addEventListener('input',()=>hot?.snapshot?.(()=>({v:ids.map(i=>$(i).value),o:$('adder').open,sel})));hot?.ready?.(d=>{if(d?.v){ids.forEach((i,k)=>$(i).value=d.v[k]||'');$('adder').open=!!d.o;sel=d.sel||sel;show()}});
+const slow=setTimeout(()=>{if(!loaded){$('sum').textContent="Can't reach the village records right now"}},10000);
+const rows=s=>s.docs.map(d=>({...d.data(),id:d.id}));
+db=await window.claude?.use?.('db')||null;
+if(!db){clearTimeout(slow);$('sum').textContent='Sign in to Claude to see who lives here'}
+else{const bad=e=>{clearTimeout(slow);$('sum').textContent="Can't reach the village records right now";console.error(e)};
+ db.collection('agents').onSnapshot(s=>{clearTimeout(slow);loaded=true;agents=rows(s).sort((a,b)=>(a.order||0)-(b.order||0));refresh()},bad);
+ db.collection('todos').onSnapshot(s=>{todos=rows(s);show()},bad);
+ db.collection('controls').onSnapshot(s=>{ctl=Object.fromEntries(rows(s).map(r=>[r.id,r]));draw(0);show()},bad);
+ db.collection('log').orderBy('at','desc').limit(60).onSnapshot(s=>{log=rows(s);show()},bad)}
+}
+</script>
+</body></html>
