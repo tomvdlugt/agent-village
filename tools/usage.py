@@ -36,5 +36,7 @@ if __name__ == "__main__":
     if access.exists():
         head["CF-Access-Client-Id"], head["CF-Access-Client-Secret"] = access.read_text().split()
     req = urllib.request.Request(URL + "/api/battery", json.dumps(battery).encode(), head)
-    urllib.request.urlopen(req, timeout=10).close()
+    with urllib.request.urlopen(req, timeout=10) as answer:
+        if "json" not in answer.headers.get("Content-Type", ""):
+            sys.exit("The village answered with a login page: check the Cloudflare keys and the path api/battery")
     print(battery)

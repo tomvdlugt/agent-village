@@ -191,7 +191,7 @@ def hand_out(t):
             if not any(x.get("plan") == key and not x.get("done") for x in tasks):
                 put("tasks", f"{key[:60]}-{today}", {"agent": p["agent"], "text": p["text"], "plan": key, "done": False,
                                                      "at": t.isoformat(timespec="seconds")})
-                wake(p["agent"])
+            wake(p["agent"])  # also when the last one is still open: the agent may have skipped it
             put("plans", key, {**p, "last": today})
         except (ValueError, KeyError, TypeError, AttributeError) as e:
             print(f"Skipped plan {key}: {e!r}", flush=True)
@@ -246,6 +246,7 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(401, {"error": "wrong or missing token"})
                 key = self.path[11:]
                 return self.send(200, {
+                    "power": get("battery", "claude"),
                     "messages": [{"id": m["id"], "from": m["agent"], "text": m["text"]} for m in waiting(key, "log", True)],
                     "tasks": [{"id": t["id"], "text": t.get("text")} for t in waiting(key, "tasks", True)],
                     "answers": [{"id": t["id"], "question": t.get("text"), "answer": t["answer"]} for t in waiting(key, "todos", True)]})

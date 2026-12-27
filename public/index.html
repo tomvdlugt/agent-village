@@ -165,8 +165,15 @@ taskmaster:(x,y,q)=>{q(x+.6,y+.4,()=>{box(x+.5,y+.1,3,.15,28,'#8a5530');for(let 
 mailbot:(x,y,q)=>{q(x+.6,y+.4,()=>{box(x+2.4,y+.1,1.5,.4,27,'#8a5530');for(let i=0;i<12;i++){const [a,b]=P(x+2.5+(i%4)*.35,y+.5,23-(i/4|0)*8);rect(a,b,4,5,O);rect(a+1,b+2,3,3,['#fffdf6','#ff8f6b','#8fd3e0'][i%3])}});
  q(x+1.2,y+1,()=>{box(x+.4,y+.7,1.9,.8,11,'#a8683a');flat(x+.6,y+.85,.5,.4,'#fffdf6',12);flat(x+.75,y+.95,.5,.4,'#ffe9b8',14);box(x+1.6,y+.85,.4,.4,5,'#c2371f',11)});
  q(x+.6,y+3.2,()=>{box(x+.3,y+2.9,.7,.7,12,'#c2371f');flat(x+.45,y+3.05,.4,.15,O,12.5)})},
-power:(x,y,q)=>{flat(x+1.2,y+2.9,2.4,.15,'#ffcf3f');flat(x+3.45,y+1.4,.15,1.6,'#ffcf3f');
- q(x+1.2,y+2.4,()=>{const [s,t]=P(x+1.25,y+2.6);cell(s,t,32,42,charge('session'),'NOW')});q(x+3,y+1.2,()=>{const [s,t]=P(x+3.1,y+1.3);cell(s,t,22,32,charge('week'),'WEEK')})},
+power:(x,y,q)=>{flat(x+.8,y+1.5,.15,1.6,'#ffcf3f');flat(x+3,y+1.5,.15,.9,'#ffcf3f');
+ q(x+2,y+1,()=>{const B='#b5654a',n=charge('session');
+  for(const [u,h,k] of [[.3,98,0],[1.2,86,5]]){box(x+u,y+.15,.5,.5,h,'#c98468');box(x+u-.04,y+.11,.58,.58,5,'#fffdf6',h-14);box(x+u-.04,y+.11,.58,.58,4,'#4b5563',h);
+   if(n)for(let i=0;i<4;i++){const f=still.matches?i*5:((tick>>1)+k+i*5)%20,[a,b]=P(x+u+.25,y+.4,h+6+f*1.3),w=5+(f>>2)*2;rect(a-(w>>1)+(f>>2),b-w,w,w,mix('#fffdf6','#9aa3ad',f/24))}}
+  box(x,y+.1,3.9,1.4,46,B);
+  for(let i=0;i<3;i++){const a=x+i*1.3,z=46;poly([P(a,y+1.5,z),P(a+1.3,y+1.5,z),P(a,y+1.5,z+15)],mix(B,O,.12));poly([P(a,y+.1,z+15),P(a+1.3,y+.1,z),P(a+1.3,y+1.5,z),P(a,y+1.5,z+15)],'#7f8b9a')}
+  const l=LIT;LIT=l||!!n;for(let i=0;i<5;i++){const a=x+.2+i*.74;poly([P(a,y+1.5,40),P(a+.5,y+1.5,40),P(a+.5,y+1.5,27),P(a,y+1.5,27)],O);poly([P(a+.06,y+1.5,38),P(a+.44,y+1.5,38),P(a+.44,y+1.5,29),P(a+.06,y+1.5,29)],n?'#ffe48a':'#6b7686')}LIT=l;
+  poly([P(x+3.9,y+1.2,22),P(x+3.9,y+.5,22),P(x+3.9,y+.5),P(x+3.9,y+1.2)],O);poly([P(x+3.9,y+1.12,20),P(x+3.9,y+.58,20),P(x+3.9,y+.58),P(x+3.9,y+1.12)],'#ffcf3f')});
+ q(x+1.2,y+3,()=>{const [s,t]=P(x+.9,y+3.2);cell(s,t,32,42,charge('session'),'NOW')});q(x+3,y+2.4,()=>{const [s,t]=P(x+3.1,y+2.5);cell(s,t,22,32,charge('week'),'WEEK')})},
 leftover:(x,y,q)=>{q(x+.6,y+.4,()=>{box(x+2.6,y+.2,1,.7,26,'#4b5563');for(let i=0;i<3;i++){const [a,b]=P(x+2.7,y+.9,22-i*7);rect(a,b,10,5,O);rect(a+1,b+1,8,3,'#6b7686');rect(a+4,b+2,2,1,'#ffcf3f')}});
  q(x+1.2,y+1,()=>{box(x+.4,y+.6,1.8,.8,11,'#c98b52');box(x+.6,y+.8,.5,.4,4,'#c2371f',11);flat(x+1.5,y+.8,.5,.3,'#dfe6ee',12)})},
 ponytail:(x,y,q)=>{q(x+.6,y+.4,()=>{for(let i=0;i<2;i++){box(x+2.3+i*.8,y+.1,.7,.6,30,'#3a3f55');for(let k=0;k<6;k++){const [a,b]=P(x+2.4+i*.8,y+.7,26-k*4);rect(a,b+1,7,2,O);rect(a+1,b+1,1,1,k%2?'#7ee081':'#ffcf3f');rect(a+3,b+1,1,1,(tick+k+i*3)%5?'#7ee081':'#ff6b4a')}}});
@@ -240,7 +247,7 @@ const jobs=id=>tasks.filter(t=>!t.done&&(id===DESK?agents.some(a=>a.id===t.agent
 const open=id=>todos.filter(t=>!t.done&&(id===DESK?agents.some(a=>a.id===t.agent):t.agent===id));
 function labels(){for(const k in tags)if(!agents.some(a=>a.id===k)){tags[k].remove();delete tags[k]}
  agents.forEach((a,i)=>{let b=tags[a.id];if(!b){b=tags[a.id]=document.createElement('button');b.className='tag';b.type='button';b.onclick=()=>pick(a.id);st.append(b)}
- const [x,y]=plot(i),[s,t]=P(x,y,40);b.style.left=s/cv.width*100+'%';b.style.top=t/cv.height*100+'%';b.setAttribute('aria-pressed',a.id===sel);const n=open(a.id).length,m=document.createElement('small');m.textContent=short(a);b.replaceChildren(a.name||a.id,m);if(n){const e=document.createElement('b');e.textContent=n;e.title=n+' waiting for you';b.append(e)}})}
+ const [x,y]=plot(i),[s,t]=P(x,y,a.id===POWER?108:40);b.style.left=s/cv.width*100+'%';b.style.top=t/cv.height*100+'%';b.setAttribute('aria-pressed',a.id===sel);const n=open(a.id).length,m=document.createElement('small');m.textContent=short(a);b.replaceChildren(a.name||a.id,m);if(n){const e=document.createElement('b');e.textContent=n;e.title=n+' waiting for you';b.append(e)}})}
 const box2=$('scroll');let Z=+localStorage.zoom||(innerWidth<=520?1.8:1),dragged=false;
 function zoom(z,cx,cy){const r=box2.getBoundingClientRect(),x=(cx??r.left+r.width/2)-r.left,y=(cy??r.top+r.height/2)-r.top,u=(box2.scrollLeft+x)/st.offsetWidth,v=(box2.scrollTop+y)/(st.offsetHeight||1);
  Z=Math.min(4,Math.max(1,z));if(Z<1.05)Z=1;localStorage.zoom=Z;st.style.width=Z*100+'%';const base=box2.clientWidth*cv.height/cv.width+14;box2.style.height=Math.min(base*Z,Math.max(base,innerHeight*.5))+'px';
